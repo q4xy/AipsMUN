@@ -3433,10 +3433,6 @@ footer p[style*="#334155"] {
   color: #b8c2d0 !important;
 }
 
-body.committee-area-active #fluidCanvas {
-  opacity: 0 !important;
-}
-
 body.committee-area-active .aips-cosmic-glow {
   background: linear-gradient(rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0.38)) !important;
 }

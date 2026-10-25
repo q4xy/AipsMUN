@@ -16,12 +16,12 @@
 
     let config = {
       SIM_RESOLUTION: isMobile ? 64 : 128,
-      DYE_RESOLUTION: isMobile ? 512 : 1440,
+      DYE_RESOLUTION: isMobile ? 512 : 1024,
       CAPTURE_RESOLUTION: 512,
       DENSITY_DISSIPATION: 3.2,
       VELOCITY_DISSIPATION: 2.0,
       PRESSURE: 0.1,
-      PRESSURE_ITERATIONS: 20,
+      PRESSURE_ITERATIONS: 12,
       CURL: 3,
       SPLAT_RADIUS: 0.28,
       SPLAT_FORCE: 6000,
@@ -635,25 +635,29 @@
     }
 
     /* ---- Render loop ---- */
-    let lastUpdateTime = Date.now();
+    let lastUpdateTime = 0;
+    let lastFrameTime = 0;
+    let lastScrollTime = 0;
     let colorUpdateTimer = 0.0;
 
-    function updateFrame() {
-      const dt = calcDeltaTime();
+    window.addEventListener('scroll', () => {
+      lastScrollTime = performance.now();
+    }, { passive: true });
+
+    function updateFrame(timestamp) {
+      requestAnimationFrame(updateFrame);
+      const isScrolling = timestamp - lastScrollTime < 140;
+      const frameInterval = isScrolling ? 1000 / 30 : 1000 / 60;
+      if (timestamp - lastFrameTime < frameInterval) return;
+
+      const dt = lastUpdateTime ? Math.min((timestamp - lastUpdateTime) / 1000, 1 / 30) : 1 / 60;
+      lastUpdateTime = timestamp;
+      lastFrameTime = timestamp;
       if (resizeCanvas()) initFramebuffers();
       updateColors(dt);
       applyInputs();
-      step(dt);
+      step(dt, isScrolling ? 6 : config.PRESSURE_ITERATIONS);
       render(null);
-      requestAnimationFrame(updateFrame);
-    }
-
-    function calcDeltaTime() {
-      const now = Date.now();
-      let dt = (now - lastUpdateTime) / 1000;
-      dt = Math.min(dt, 0.016666);
-      lastUpdateTime = now;
-      return dt;
     }
 
     function resizeCanvas() {
@@ -684,7 +688,7 @@
       }
     }
 
-    function step(dt) {
+    function step(dt, pressureIterations = config.PRESSURE_ITERATIONS) {
       gl.disable(gl.BLEND);
 
       curlProgram.bind();
@@ -715,7 +719,7 @@
       pressureProgram.bind();
       if (pressureProgram.uniforms.texelSize)   gl.uniform2f(pressureProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
       if (pressureProgram.uniforms.uDivergence) gl.uniform1i(pressureProgram.uniforms.uDivergence, divergence.attach(0));
-      for (let i = 0; i < config.PRESSURE_ITERATIONS; i++) {
+      for (let i = 0; i < pressureIterations; i++) {
         if (pressureProgram.uniforms.uPressure) gl.uniform1i(pressureProgram.uniforms.uPressure, pressure.read.attach(1));
         blit(pressure.write);
         pressure.swap();
@@ -907,7 +911,7 @@
     setTimeout(() => { splat(0.72, 0.50,  28, -22, generateColor()); }, 1000);
     setTimeout(() => { splat(0.5,  0.5,   0,    0, generateColor()); }, 1400);
 
-    updateFrame();
+    requestAnimationFrame(updateFrame);
   }
 
   if (document.readyState === 'loading') {
