@@ -1,0 +1,223 @@
+
+(function () {
+    /* ============================== EDIT HERE ==============================
+       To add another sponsor later, copy one object and change the fields.
+       ====================================================================== */
+    var TRACK_DATA = [
+        /* ---------------------------------------------------- MAIN TRACKS --- */
+        {
+            group: "main", accent: "#4285F4",
+            name: "Gemini API", sub: "Best Use of Gemini",
+            prize: "Google Swag Kits",
+            who: "Top performing team",
+            perks: [
+                "Advanced AI models — chat, vision, code, UI automation",
+                "Powerful API for GenAI apps",
+                "Seamless integration with Google Cloud"
+            ],
+            art: "assets/track-price/gemini-swag.png",
+            logo: "assets/sponsor%204.0/Track-Geminiapi.webp", wide: true
+        },
+        {
+            group: "main", accent: "#A78BFA",
+            name: "ElevenLabs", sub: "Best Use of ElevenLabs",
+            prize: "Wireless Earbuds",
+            who: "Every member of the top performing team",
+            perks: [
+                "Human-like AI voice generation",
+                "Text-to-speech &amp; voice agents",
+                "Emotionally expressive audio"
+            ],
+            art: "assets/track-price/elevenlabs-earbuds.png",
+            logo: "assets/sponsor%204.0/Track-IIElevenLabs.webp", wide: true
+        },
+        {
+            group: "main", accent: "#00ED64",
+            name: "MongoDB", sub: "Best Use of MongoDB Atlas",
+            prize: "M5Stack IoT Kit",
+            who: "Top performing team",
+            perks: [
+                "$50 student credit / free-forever Atlas tier",
+                "MongoDB University learning resources",
+                "Vector search built into Atlas"
+            ],
+            art: "assets/track-price/mongodb-m5stack.png",
+            logo: "assets/sponsor%204.0/Track-MongoDB.webp", wide: true
+        },
+        {
+            group: "main", accent: "#29B5E8",
+            name: "Snowflake", sub: "Best Use of Snowflake API",
+            prize: "Raspberry Pi 4",
+            who: "Top performing team",
+            perks: [
+                "Free 120-day student trial",
+                "Full Snowflake API access",
+                "Cortex AI functions on your data"
+            ],
+            art: "assets/track-price/snowflake-raspberrypi.png",
+            logo: "assets/sponsor%204.0/Track-snowflake.webp", wide: true
+        },
+        {
+            group: "main", accent: "#9945FF",
+            name: "Solana", sub: "Best Use of Solana",
+            prize: "Ledger Nano S Plus",
+            who: "Every member of the top performing team",
+            perks: [
+                "Ultra-fast blockchain",
+                "Near-zero transaction fees",
+                "Ideal for DeFi, games and payments"
+            ],
+            art: "assets/track-price/solana-ledger.png",
+            logo: "assets/sponsor%204.0/Track-solana.webp", wide: true
+        },
+        {
+            group: "main", accent: "#007BFC",
+            name: "Vultr", sub: "Best Use of Vultr",
+            prize: "Portable Screens",
+            who: "Top performing team",
+            perks: [
+                "$100 Vultr credits for every participant — no card needed",
+                "One-click deployment + cloud compute",
+                "Cloud GPUs for AI workloads"
+            ],
+            art: "assets/track-price/vultr-screen.png",
+            logo: "assets/sponsor%204.0/Track-vultr.webp", wide: true
+        },
+        {
+            group: "main", accent: "#46E3B7",
+            name: "Render", sub: "Best Use of Render",
+            prize: "Render credits",
+            tiers: ["1st &mdash; $500", "2nd &mdash; $300", "3rd &mdash; $100"],
+            who: "Top 3 performing teams — credits to the team account",
+            perks: [
+                "Instant deploy from GitHub, zero DevOps",
+                "Free tier for web services, static sites &amp; Postgres",
+                "Auto-scaling + managed databases"
+            ],
+            art: "assets/track-price/render-credits.png",
+            logo: "assets/sponsor%204.0/Render.webp", wide: true
+        },
+        {
+            group: "main", accent: "#EA4B71",
+            name: "n8n", sub: "Best Use of n8n",
+            prize: "1 year n8n Pro account + swag box",
+            who: "Top 3 performing teams — every member",
+            perks: [
+                "400+ ready integrations, drag-and-drop workflows",
+                "Self-hostable, AI agent nodes built in",
+                "Automate anything without heavy backend code"
+            ],
+            art: "assets/track-price/n8n-swagbox.png",
+            logo: "assets/sponsor%204.0/n8n.webp", wide: true
+        },
+        {
+            group: "main", accent: "#A78BFA",
+            name: "Trace AI", sub: "Best Use of Trace Commons",
+            prize: "$200 prize pool",
+            who: "Split across the top 3 performing teams",
+            perks: [
+                "Your agent&rsquo;s work record stays on your own machine",
+                "You choose what gets shared — anonymised before it leaves",
+                "Earn Trace Credits when a record teaches an AI something new"
+            ],
+            art: "assets/track-price/trace-credits.png",
+            logo: "assets/sponsor%204.0/Silver-TraceCommons.webp", wide: true
+        },
+        {
+            group: "main", accent: "#007BFC",
+            name: "Actian", sub: "Best Use of Vector DB",
+            prize: "$500 prize pool",
+            who: "Split across the top 3 performing teams using Actian Vector DB",
+            perks: [
+                "Free 30-day trial + free Community Edition",
+                "Python &amp; JavaScript SDKs, LangChain and LlamaIndex ready",
+                "Runs local, on-prem or cloud — you keep the data"
+            ],
+            art: "assets/track-price/actian-credits.png",
+            logo: "assets/sponsor%204.0/Gold-Actian.webp", wide: true
+        }
+
+    ];
+
+    function cardHTML(t) {
+        var tiers = t.tiers
+            ? '<div class="tp-tiers">' + t.tiers.map(function (x) { return '<span class="tp-tier">' + x + '</span>'; }).join('') + '</div>'
+            : '';
+        var perks = '<ul class="tp-perks">' + t.perks.map(function (p) { return '<li>' + p + '</li>'; }).join('') + '</ul>';
+        return '' +
+            '<article class="tp-card" data-wide="' + (t.wide ? '1' : '0') + '" style="--accent:' + t.accent + '"' +
+            ' tabindex="0" role="button" aria-expanded="false"' +
+            ' aria-label="' + t.name + '. ' + t.sub + '. Prize: ' + t.prize + '. Show perks.">' +
+            '<div class="tp-stage">' +
+            '<span class="tp-ring r1" aria-hidden="true"></span>' +
+            '<span class="tp-ring r2" aria-hidden="true"></span>' +
+            '<span class="tp-ring r3" aria-hidden="true"></span>' +
+            '<img class="tp-art" src="' + t.art + '" alt="' + t.prize + '" loading="lazy" onerror="this.style.display=\'none\'">' +
+            '</div>' +
+            '<div class="tp-pill">' +
+            '<span class="tp-tile"><img src="' + t.logo + '" alt="' + t.name + ' logo" loading="lazy"></span>' +
+            '<div class="tp-txt">' +
+            '<div class="tp-name">' + t.name + '</div>' +
+            '<div class="tp-prize">' + t.prize + '</div>' +
+            tiers +
+            '<div class="tp-more">' +
+            '<div class="tp-more-in">' +
+            '<div class="tp-who"><span class="tp-tag">Awarded to</span><span><b>' + t.who + '</b></span></div>' +
+            '<span class="tp-perks-head">Perks</span>' +
+            perks +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
+            '</article>';
+    }
+
+    var mainEl = document.getElementById('tpMain');
+    if (!mainEl) return;
+
+    mainEl.innerHTML = TRACK_DATA.map(cardHTML).join('');
+
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#prizes .tp-card'));
+
+    function closeCard(card) {
+        card.classList.remove('is-open');
+        card.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggle(card) {
+        var open = card.classList.toggle('is-open');
+        card.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            cards.forEach(function (other) {
+                if (other !== card) closeCard(other);
+            });
+        }
+    }
+    mainEl.addEventListener('click', function (e) {
+        var c = e.target.closest('.tp-card'); if (c) toggle(c);
+    });
+    mainEl.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var c = e.target.closest('.tp-card'); if (!c) return;
+        e.preventDefault(); toggle(c);
+    });
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('#prizes .tp-card')) {
+            cards.forEach(closeCard);
+        }
+    });
+
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cards.forEach(function (c, i) { c.style.transitionDelay = reduce ? '0ms' : ((i % 6) * 70) + 'ms'; });
+
+    if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (es) {
+            es.forEach(function (en) {
+                if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
+            });
+        }, { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+        cards.forEach(function (c) { io.observe(c); });
+    } else {
+        cards.forEach(function (c) { c.classList.add('is-in'); });
+    }
+})();

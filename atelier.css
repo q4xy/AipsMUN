@@ -3777,6 +3777,68 @@ body:not(.subpage) .faq-item.is-open .faq-panel {
   max-height: 1200px !important;
 }
 
+body:not(.subpage) #secretariat .card-photo-overlay {
+  background: linear-gradient(
+    to bottom,
+    rgba(7, 24, 58, 0) 42%,
+    rgba(13, 56, 112, 0.3) 66%,
+    rgba(10, 43, 91, 0.72) 84%,
+    rgba(7, 25, 60, 0.94) 100%
+  ) !important;
+  pointer-events: none;
+}
+
+body:not(.subpage) .dais-person {
+  padding: 0.75rem 0.4rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body:not(.subpage) .dais-photo-frame {
+  position: relative;
+  width: 132px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+
+body:not(.subpage) .dais-photo-frame::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to bottom,
+    rgba(7, 24, 58, 0) 42%,
+    rgba(13, 56, 112, 0.3) 66%,
+    rgba(10, 43, 91, 0.72) 84%,
+    rgba(7, 25, 60, 0.94) 100%
+  );
+  content: "";
+  pointer-events: none;
+}
+
+body:not(.subpage) .dais-member-photo {
+  display: block;
+  border-radius: 7px;
+  object-position: center 25%;
+  filter: none;
+}
+
+body:not(.subpage) .dais-member-photo[hidden] {
+  display: none !important;
+}
+
+body:not(.subpage) .dais-avatar-placeholder {
+  position: relative;
+  z-index: 1;
+}
+
+body:not(.subpage) .dais-tag {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 body:not(.subpage) .timeline-embedded .timeline-entry time,
 body:not(.subpage) .timeline-embedded .timeline-entry:nth-child(odd) time,
 body:not(.subpage) .timeline-embedded .timeline-entry:nth-child(even) time {

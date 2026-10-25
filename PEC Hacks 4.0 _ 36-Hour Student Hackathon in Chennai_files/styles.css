@@ -1,0 +1,1025 @@
+@import url('https://fonts.cdnfonts.com/css/transformers-2');
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.129 0.042 264.695);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.129 0.042 264.695);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.129 0.042 264.695);
+  --primary: oklch(0.208 0.042 265.755);
+  --primary-foreground: oklch(0.984 0.003 247.858);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.208 0.042 265.755);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.554 0.046 257.417);
+  --accent: oklch(0.968 0.007 247.896);
+  --accent-foreground: oklch(0.208 0.042 265.755);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --border: oklch(0.929 0.013 255.508);
+  --input: oklch(0.929 0.013 255.508);
+  --ring: oklch(0.704 0.04 256.788);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.984 0.003 247.858);
+  --sidebar-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-primary: oklch(0.208 0.042 265.755);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.968 0.007 247.896);
+  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
+  --sidebar-border: oklch(0.929 0.013 255.508);
+  --sidebar-ring: oklch(0.704 0.04 256.788);
+
+  /* Light mode: swap black and white for full inversion */
+  --palette-black: #ffffff;
+  --palette-white: #000000;
+}
+
+.dark {
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.929 0.013 255.508);
+  --primary-foreground: oklch(0.208 0.042 265.755);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-foreground: oklch(0.984 0.003 247.858);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.551 0.027 264.364);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.551 0.027 264.364);
+
+  /* Dark mode: original colors */
+  --palette-black: #000000;
+  --palette-white: #ffffff;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
+
+/* ===== Portfolio-specific styles ===== */
+html, body {
+  -webkit-font-smoothing: antialiased;
+  font-family: 'Inter', system-ui, sans-serif;
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  max-width: 100%;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+* {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+h1, h2, h3, h4, h5, h6 { font-family: inherit; }
+
+.cta-wrap { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.cta-wrap:hover { transform: scale(1.08); }
+.cta-ring { animation: ctaSpin var(--cta-spin-duration, 10s) linear infinite; transform-origin: center; }
+.cta-wrap:hover .cta-ring { --cta-spin-duration: 3s; }
+@keyframes ctaSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+#splash-cursor { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 10; pointer-events: none; }
+
+.scroll-stack-inner { perspective: 1500px; padding: 10vh 0 0; display: flex; flex-direction: column; align-items: center; }
+
+.star-border-container { display: inline-block; position: relative; border-radius: 60px; overflow: hidden; padding: 2px; }
+.border-gradient-full { position: absolute; width: 200%; height: 200%; top: -50%; left: -50%; z-index: 0; animation: star-rotate linear infinite; filter: blur(8px); transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+
+/* Mobile: the rotating blurred gradient behind each Domains card is what caused the
+   stutter/glitch on phones — large-area filter:blur() has to be re-rasterized on every
+   animation frame, and doing that at the same time the scroll-driven stacking transform
+   is updating (every scroll tick) is more than low/mid-end mobile GPUs can keep up with.
+   Laptops have enough GPU headroom to hide this; phones don't. Shrinking the blurred
+   layer and softening the blur cuts the per-frame raster cost dramatically, and pausing
+   the rotation while the user is actively scrolling removes the moment both animations
+   compete for the same frame budget. */
+@media (max-width: 768px) {
+  .border-gradient-full {
+    width: 140%;
+    height: 140%;
+    top: -20%;
+    left: -20%;
+    filter: blur(4px);
+  }
+  body.is-scrolling .border-gradient-full {
+    animation-play-state: paused;
+  }
+}
+.inner-content { position: relative; background: var(--palette-black); border-radius: 58px; width: 100%; height: 100%; z-index: 1; }
+@keyframes star-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.scroll-stack-card { position: relative; width: 92%; max-width: 1200px; margin: 0 auto 100px; height: auto; max-height: 78vh; background: transparent !important; border: none !important; border-radius: 60px; display: block; will-change: transform; }
+@media (max-width: 768px) {
+  .scroll-stack-card { margin: 0 auto 24px; max-height: none; }
+  .scroll-stack-inner { padding: 3vh 0 0; }
+}
+.scroll-stack-card > .inner-content { background-color: var(--palette-black) !important; border-radius: 60px !important; padding: 2.5rem !important; display: flex; flex-direction: column; gap: 1.5rem; text-align: left; }
+
+.card-top-row { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.id-brand-group { display: flex; gap: 1.5rem; align-items: center; }
+.huge-number { font-family: 'Inter', sans-serif; font-size: 5rem; font-weight: 900; line-height: 0.8; color: var(--palette-white); }
+.label { font-size: 1.2rem; text-transform: uppercase; color: var(--palette-white); font-weight: 900; letter-spacing: 0.02em; display: block; }
+.client-name { font-size: 0.85rem; color: var(--palette-white); font-weight: 500; opacity: 0.95; }
+
+.live-btn-star { text-decoration: none; cursor: pointer; transition: transform 0.3s ease; }
+.live-btn-star:hover { transform: scale(1.05); }
+.live-btn-star > .inner-content { background: var(--palette-black) !important; border-radius: 100px !important; padding: 0.8rem 2rem !important; font-size: 0.75rem; font-weight: 700; color: var(--palette-white); text-transform: uppercase; }
+
+.content-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 2rem; height: min(350px, 40vh); flex: 1; align-items: stretch; }
+.main-image {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  border-radius: 40px;
+  justify-self: center;
+  align-self: center;
+}
+.project-description { display: flex; align-items: center; padding: 1.5rem; }
+.project-description p { font-size: 1.3rem; line-height: 1.7; color: var(--palette-white); font-weight: 400; margin: 0; opacity: 0.9; }
+
+@media (max-width: 1024px) {
+  .content-grid { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .project-description p { font-size: 1rem; }
+}
+@media (max-width: 768px) {
+  .card-top-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .id-brand-group { flex-wrap: nowrap; gap: 0.75rem; align-items: center; }
+  .huge-number { font-size: 2.2rem; }
+  .label { font-size: 0.95rem; }
+  .live-btn-star { align-self: center; }
+  .content-grid { grid-template-columns: 1fr; height: auto; gap: 0.6rem; }
+  .main-image {
+    width: 70%;
+    height: 115px;
+    object-fit: contain;
+    border-radius: 14px;
+    justify-self: center;
+  }
+  .project-description { padding: 0; }
+  .project-description p { font-size: 0.88rem; line-height: 1.45; }
+  .scroll-stack-card { border-radius: 24px; }
+  .scroll-stack-card > .inner-content { border-radius: 24px !important; padding: 1.1rem !important; gap: 0.75rem; }
+}
+@media (max-width: 480px) {
+  .scroll-stack-card { margin: 0 auto 18px; border-radius: 20px; }
+  .scroll-stack-card > .inner-content { border-radius: 20px !important; padding: 0.85rem !important; gap: 0.6rem; }
+  .huge-number { font-size: 1.8rem; }
+  .id-brand-group { gap: 0.6rem; }
+  .label { font-size: 0.85rem; }
+  .client-name { font-size: 0.7rem; }
+  .live-btn-star > .inner-content { padding: 0.5rem 1.2rem !important; font-size: 0.68rem; }
+  .main-image {
+    width: 70%;
+    height: 95px;
+    border-radius: 12px;
+  }
+  .project-description p { font-size: 0.82rem; line-height: 1.4; }
+}
+
+.swiss-item-label { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.25em; color: var(--palette-white); margin-bottom: 1rem; display: block; }
+.swiss-item-number { font-family: 'Inter', sans-serif; font-size: 6rem; font-weight: bold; letter-spacing: -0.05em; line-height: 1; margin-bottom: 1.5rem; color: var(--palette-white); }
+@media (min-width: 768px) { .swiss-item-number { font-size: 8rem; } }
+.swiss-item-desc { max-width: 24rem; font-family: 'Inter', sans-serif; font-size: 1rem; line-height: 1.5; color: color-mix(in srgb, var(--palette-white) 65%, transparent); }
+
+@keyframes marquee-scroll { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-50%, 0, 0); } }
+.marquee-selected-works { width: 100%; overflow: hidden; display: flex; align-items: center; }
+.marquee-selected-works__track { display: flex; white-space: nowrap; align-items: center; animation: marquee-scroll 25s linear infinite; will-change: transform; backface-visibility: hidden; }
+.marquee-selected-works__segment { display: flex; align-items: center; flex-shrink: 0; }
+.marquee-selected-works__text { font-family: 'Inter', sans-serif; font-size: 13vw; font-weight: 900; line-height: 0.8; letter-spacing: -0.05em; text-transform: uppercase; }
+.marquee-selected-works__dash { font-family: 'Inter', sans-serif; font-size: 13vw; font-weight: 300; margin: 0 3vw; transform: translateY(-2px); }
+@media (max-width: 1023px) { .marquee-selected-works__track { animation-duration: 10s; } }
+
+/* Theme-aware card shadow */
+.card-shadow-hover:hover {
+  box-shadow: 0 20px 60px -15px color-mix(in srgb, var(--palette-white) 8%, transparent);
+}
+
+/* Prize card hover backgrounds */
+.prize-hov-gold:hover   { background-color: rgba(250, 204, 21, 0.15) !important; border-color: rgba(250, 204, 21, 0.9) !important; }
+.prize-hov-silver:hover { background-color: rgba(203, 213, 225, 0.15) !important; border-color: rgba(203, 213, 225, 0.9) !important; }
+.prize-hov-bronze:hover { background-color: rgba(217, 119, 6, 0.15) !important; border-color: rgba(217, 119, 6, 0.9) !important; }
+.prize-hov-pink:hover   { background-color: rgba(244, 114, 182, 0.15) !important; border-color: rgba(244, 114, 182, 0.9) !important; }
+.prize-hov-emerald:hover{ background-color: rgba(52, 211, 153, 0.15) !important; border-color: rgba(52, 211, 153, 0.9) !important; }
+
+/* ==========================================================================
+   UNIVERSAL RESPONSIVE & MULTI-DEVICE OPTIMIZATION ENGINE
+   Devices: Mobile, Tablet, Laptop, Desktop, 4K Monitor & Widescreen Projector
+   ========================================================================== */
+
+/* 1. Global Viewport & Overflow Protection (Prevent X-Scroll on Mobile/Tablet) */
+html, body {
+  max-width: 100vw !important;
+  overflow-x: clip !important;
+  box-sizing: border-box !important;
+}
+
+*, *::before, *::after {
+  box-sizing: inherit;
+}
+
+/* 2. Touch-Friendly Enhancements for Mobile & Tablets (< 1024px) */
+@media (max-width: 1024px) {
+  /* Ensure all interactive buttons & links meet WCAG touch target size guidelines (min 44x44px) */
+  a, button, input, select, textarea, [role="button"], .live-btn-star, .nav-link {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+  
+  /* Smooth inertia scrolling for horizontal tables and sponsor tracks */
+  .overflow-x-auto, .marquee-selected-works, [class*="overflow-x"] {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .overflow-x-auto::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* 3. Ultra-Compact Mobile Devices (< 380px - iPhone SE, Foldables outer screens) */
+@media (max-width: 380px) {
+  html {
+    font-size: 14px !important;
+  }
+  .huge-number {
+    font-size: 2rem !important;
+  }
+  .swiss-item-number {
+    font-size: 3.5rem !important;
+  }
+  /* Prevent word break on super small screens */
+  h1, h2, h3, .text-[11vw], .text-[13vw] {
+    word-break: break-word;
+    hyphens: auto;
+  }
+  /* Reduce padding in tight containers */
+  .px-4, .px-6, .px-8, .p-5, .p-6 {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+}
+
+/* 4. Standard Mobile & Tablet Viewports (381px to 768px) */
+@media (min-width: 381px) and (max-width: 768px) {
+  html {
+    font-size: 15px !important;
+  }
+  /* Fluid typography spacing for tablets */
+  .py-16, .py-20, .py-32 {
+    padding-top: 3.5rem !important;
+    padding-bottom: 3.5rem !important;
+  }
+  /* Ensure grid cards stack cleanly with adequate breathing room */
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 {
+    gap: 1rem !important;
+  }
+}
+
+/* 5. Laptop & Standard Desktop Displays (1025px to 1440px) */
+@media (min-width: 1025px) and (max-width: 1440px) {
+  html {
+    font-size: 16px !important;
+  }
+  /* Optimal readable line lengths and container padding */
+  .max-w-[1600px], .max-w-[1400px], .max-w-7xl {
+    max-width: 92vw !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* 6. High-DPI Desktop & Widescreen Monitors (1441px to 1919px) */
+@media (min-width: 1441px) and (max-width: 1919px) {
+  html {
+    font-size: 17px !important;
+  }
+  .max-w-[1600px] {
+    max-width: 1440px !important;
+  }
+}
+
+/* 7. PROJECTOR & 4K / 8K AUDITORIUM WIDESCREEN DISPLAYS (>= 1920px) 
+   Tailored specifically for Hackathon Presentations, Stage Projectors, and Large Venue Screens! */
+@media (min-width: 1920px) {
+  html {
+    /* Scale root font size up so all em/rem values expand dynamically for distant audience viewing */
+    font-size: 22px !important;
+  }
+
+  /* Expand max container widths for widescreen presentation displays */
+  .max-w-[1600px], .max-w-[1400px], .max-w-7xl, .max-w-6xl, .max-w-5xl, .max-w-4xl {
+    max-width: 86vw !important;
+  }
+
+  /* Boost text contrast & font weight legibility for ambient auditorium lighting on projectors */
+  body, p, span, a, li, .text-white\/70, .text-white\/80, .text-white\/85, .text-black\/70, .text-black\/80 {
+    opacity: 1 !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  }
+  
+  .dark p, .dark span, .dark .text-neutral-400, .dark .text-neutral-300 {
+    color: #f8fafc !important;
+  }
+
+  /* Increase border thickness and contrast so card boundaries remain sharp on projectors */
+  * {
+    border-color: color-mix(in srgb, var(--border) 100%, var(--palette-white) 25%) !important;
+  }
+
+  /* Scale up buttons and interactive targets for high-resolution presenter displays */
+  button, .inline-flex, a[class*="rounded-full"] {
+    padding-top: 1.2rem !important;
+    padding-bottom: 1.2rem !important;
+    padding-left: 2.5rem !important;
+    padding-right: 2.5rem !important;
+    font-size: 1.1rem !important;
+    border-width: 2px !important;
+  }
+
+  /* Enhance hero headings & countdown timers for maximum auditorium impact */
+  h1, h2, .huge-number, .swiss-item-number {
+    letter-spacing: 0.02em !important;
+    font-weight: 900 !important;
+  }
+
+  /* Ensure modal popups, nav overlays, and video iframes scale appropriately */
+  #nav-overlay {
+    padding-left: 8vw !important;
+    padding-right: 8vw !important;
+  }
+  .iframe-container, iframe {
+    border-width: 2px !important;
+    box-shadow: 0 25px 80px -15px rgba(0, 0, 0, 0.6) !important;
+  }
+}
+
+/* 8. Ultra-Widescreen Stadium / 8K Projectors (>= 2560px) */
+@media (min-width: 2560px) {
+  html {
+    font-size: 28px !important;
+  }
+  .max-w-[1600px], .max-w-[1400px], .max-w-7xl {
+    max-width: 80vw !important;
+  }
+}
+
+/* 9. Projector Aspect Ratio & Ambient Light Compensation Mode
+   Handles legacy 4:3 / 16:10 projectors and presentation displays with high ambient light */
+@media (aspect-ratio: 4/3), (aspect-ratio: 16/10), (prefers-contrast: more) {
+  /* Increase background contrast and reduce blur effects which can look muddy on older projectors */
+  .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    background-color: var(--background) !important;
+  }
+  
+  /* Ensure text stands out cleanly against backgrounds */
+  .text-white\/50, .text-white\/60, .text-white\/70, .text-black\/50, .text-black\/60, .text-black\/70 {
+    opacity: 0.95 !important;
+  }
+}
+
+/* ==========================================================================
+   HIGH-PERFORMANCE GPU ACCELERATION & ANTI-LAG ENGINE
+   Eliminates scrolling stutter, FPS drops, and backdrop-blur overdraw
+   ========================================================================== */
+
+/* 1. Remove useless GPU-heavy backdrop blur on solid black sections like #partners */
+#partners [class*="backdrop-blur"],
+#partners .backdrop-blur-sm,
+#partners .backdrop-blur-md,
+#partners .backdrop-blur-lg {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 2. Hardware-accelerate partner and sponsor cards for silky 60/120 FPS scrolling */
+#partners .group {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, border-color;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease !important;
+}
+
+#partners .group:hover {
+  transform: translateY(-4px) translateZ(0) !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* 3. Optimize hover overlays inside sponsor cards to prevent layout repaints */
+#partners .group > div[class*="opacity-0"] {
+  will-change: opacity;
+  transition: opacity 0.25s ease !important;
+}
+
+/* 4. Optimize all image rendering and prevent decode stutter during scroll */
+#partners img {
+  content-visibility: auto;
+  transform: translateZ(0);
+}
+
+/* 5. Disable Vector Bridge animation on mobile view and display Glimpse directly */
+@media (max-width: 767px) {
+  #vector-bridge {
+    min-height: auto !important;
+    height: auto !important;
+    padding-top: 3rem !important;
+    padding-bottom: 3rem !important;
+  }
+  #bridge-svg-container {
+    display: none !important;
+  }
+  #bridge-portal {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    border: none !important;
+    background: transparent !important;
+    transform: none !important;
+    overflow: visible !important;
+  }
+  #portal-inner {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+  /* About section mobile reset */
+  #about-section-container {
+    position: relative !important;
+    inset: auto !important;
+    z-index: 20 !important;
+    height: auto !important;
+    min-height: auto !important;
+    padding-top: 4rem !important;
+    padding-bottom: 4rem !important;
+  }
+  #about {
+    display: none !important;
+  }
+  #about-ctx, #about-ed, #about-exp, #about-foc {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Community Partners Infinite Marquee Carousel */
+@keyframes cpMarqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.cp-carousel-wrapper {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%);
+  padding: 0.5rem 0;
+}
+
+.cp-carousel-track {
+  display: flex;
+  width: max-content;
+  animation: cpMarqueeScroll 35s linear infinite;
+  will-change: transform;
+}
+
+.cp-carousel-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .cp-carousel-wrapper {
+    mask-image: linear-gradient(to right, transparent 0%, black 3%, black 97%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 3%, black 97%, transparent 100%);
+  }
+  .cp-carousel-track {
+    animation-duration: 25s;
+  }
+}
+
+/* Hexagon clip-path and aspect ratio */
+.gallery-hex-container {
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  margin: calc(-18% / 1.732) 0;
+  /* Fixed numeric ratio (sqrt(3)/2 ≈ 0.866) instead of calc(sqrt()) —
+     CSS trig functions aren't supported in every mobile browser/WebView,
+     and since this container's children are all position:absolute, a
+     failed aspect-ratio means the container collapses to 0 height, which
+     is why the whole gallery could disappear on some mobile devices. */
+  aspect-ratio: 0.866;
+  /* Skip layout/paint work for tiles that are off-screen so scrolling
+     through the gallery doesn't have to render all 18 tiles every frame. */
+  content-visibility: auto;
+  contain-intrinsic-size: 0 220px;
+}
+
+/* 3D Flip Card specific properties */
+.gallery-flip-card {
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  will-change: transform;
+}
+
+.gallery-hex-container:hover .gallery-flip-card {
+  transform: rotateY(180deg);
+}
+
+.gallery-flip-front,
+.gallery-flip-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.gallery-flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Mobile & Tablet Responsive Margins & Staggered Grid Positions */
+@media (max-width: 600px) {
+  .gallery-hex-container {
+    margin: calc(-12% / 1.732) 0;
+  }
+
+  /* First row of 3 */
+  .gallery-hex-container:nth-child(1) { grid-column: 1 / span 2; }
+  .gallery-hex-container:nth-child(2) { grid-column: 3 / span 2; }
+  .gallery-hex-container:nth-child(3) { grid-column: 5 / span 2; }
+
+  /* Second row of 2 */
+  .gallery-hex-container:nth-child(4) { grid-column: 2 / span 2; }
+  .gallery-hex-container:nth-child(5) { grid-column: 4 / span 2; }
+
+  /* Third row of 3 */
+  .gallery-hex-container:nth-child(6) { grid-column: 1 / span 2; }
+  .gallery-hex-container:nth-child(7) { grid-column: 3 / span 2; }
+  .gallery-hex-container:nth-child(8) { grid-column: 5 / span 2; }
+
+  /* Fourth row of 2 */
+  .gallery-hex-container:nth-child(9) { grid-column: 2 / span 2; }
+  .gallery-hex-container:nth-child(10) { grid-column: 4 / span 2; }
+
+  /* Fifth row of 3 */
+  .gallery-hex-container:nth-child(11) { grid-column: 1 / span 2; }
+  .gallery-hex-container:nth-child(12) { grid-column: 3 / span 2; }
+  .gallery-hex-container:nth-child(13) { grid-column: 5 / span 2; }
+
+  /* Sixth row of 2 */
+  .gallery-hex-container:nth-child(14) { grid-column: 2 / span 2; }
+  .gallery-hex-container:nth-child(15) { grid-column: 4 / span 2; }
+
+  /* Seventh row of 3 */
+  .gallery-hex-container:nth-child(16) { grid-column: 1 / span 2; }
+  .gallery-hex-container:nth-child(17) { grid-column: 3 / span 2; }
+  .gallery-hex-container:nth-child(18) { grid-column: 5 / span 2; }
+}
+
+@media (max-width: 400px) {
+  .gallery-hex-container {
+    margin: calc(-10% / 1.732) 0;
+  }
+}
+
+/* ===== Desktop Inline Navbar ===== */
+#desktop-nav {
+  transition: background 0.3s ease, backdrop-filter 0.3s ease;
+}
+#desktop-nav.scrolled {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.desktop-nav-link {
+  position: relative;
+  letter-spacing: 0.2em;
+}
+.desktop-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 0;
+  height: 1.5px;
+  background: #fff;
+  transition: width 0.25s ease;
+}
+.desktop-nav-link:hover::after {
+  width: 100%;
+}
+.desktop-nav-link.active {
+  color: #fff;
+}
+.desktop-nav-link.active::after {
+  width: 100%;
+}
+
+
+.photo-grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-start;
+  opacity: 0.22;
+  z-index: 1;
+  pointer-events: none;
+  /* Apply grayscale + contrast at grid level — cheaper than per-img filter */
+  filter: grayscale(1) contrast(1.05);
+  transform: translateZ(0);
+  will-change: opacity;
+}
+.photo-col {
+  position: relative;
+  width: 33.34%;
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  /* Promote to own GPU layer */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: layout style;
+}
+.photo-col::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.6));
+  z-index: 2;
+}
+.photo-col.edge-fade-l::before,
+.photo-col.edge-fade-r::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.photo-col.edge-fade-l::before {
+  background: linear-gradient(90deg, #000 0%, transparent 40%);
+}
+.photo-col.edge-fade-r::before {
+  background: linear-gradient(90deg, transparent 60%, #000 100%);
+}
+.photo-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  /* GPU compositing for smooth animation */
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+.photo-strip img {
+  width: 100%;
+  height: 260px;
+  object-fit: cover;
+  display: block;
+  background-color: #111;
+  opacity: 0;
+  transition: opacity 0.35s ease-in-out;
+  /* No per-img filter — handled at .photo-grid level */
+}
+.photo-strip img.loaded {
+  opacity: 1;
+}
+.photo-strip.scroll-down {
+  animation: scrollDown 40s linear infinite;
+}
+.photo-strip.scroll-up {
+  animation: scrollUp 40s linear infinite;
+}
+@keyframes scrollDown {
+  0%   { transform: translate3d(0, -50%, 0); }
+  100% { transform: translate3d(0, 0%,   0); }
+}
+@keyframes scrollUp {
+  0%   { transform: translate3d(0, 0%,   0); }
+  100% { transform: translate3d(0, -50%, 0); }
+}
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.75) 100%);
+}
+.hero-scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+  opacity: 0.4;
+}
+/* Cheap soft overlay — replaces expensive backdrop-filter: blur */
+.hero-blur-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.18);
+}
+@media (max-width: 700px) {
+  .photo-col { width: 33.34%; }
+  .photo-strip img { height: 170px; }
+}
+
+/* Placeholder & smooth fade-in for lazy-loaded flip gallery images */
+.gallery-flip-front img,
+.gallery-flip-back img {
+  background-color: #111;
+  opacity: 0;
+  transition: opacity 0.35s ease-in-out;
+}
+.gallery-flip-front img.loaded,
+.gallery-flip-back img.loaded {
+  opacity: 1;
+}
+
+
+
+
+/* Judges */
+/* ===========================================================
+   PEC Hacks 4.0 — Jury / Judges Section
+   Tokens match the existing site system:
+   bg #050505, accent #5AC8FA, Space Grotesk (display) + Inter (body)
+   =========================================================== */
+
+.judges-section {
+  --bg: #050505;
+  --card-bg: #0D0D12;
+  --card-bg-active: #101C24;
+  --card-border: #1F1F28;
+  --accent: #5AC8FA;
+  --accent-glow: rgba(90, 200, 250, 0.35);
+  --text-primary: #F5F5F7;
+  --text-secondary: #9BA1AE;
+
+  background: var(--bg);
+  padding: 96px 24px;
+  position: relative;
+}
+
+.judges-section__header {
+  max-width: 720px;
+  margin: 0 auto 56px;
+  text-align: center;
+}
+
+.judges-section__eyebrow {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 14px;
+}
+
+.judges-section__title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: clamp(32px, 5vw, 48px);
+  color: var(--text-primary);
+  margin: 0 0 14px;
+}
+
+.judges-section__subtitle {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.judges-grid {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 28px;
+}
+
+@media (max-width: 1080px) {
+  .judges-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 780px) {
+  .judges-grid { grid-template-columns: repeat(2, 1fr); gap: 20px; }
+}
+
+@media (max-width: 520px) {
+  .judges-grid { grid-template-columns: 1fr; max-width: 380px; }
+}
+
+/* ---- Card ---- */
+
+.judge-card {
+  --border-grad: linear-gradient(135deg, rgba(124, 58, 237, 0.45), rgba(34, 211, 238, 0.45));
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-decoration: none;
+  position: relative;
+  background: var(--card-bg);
+  background-image: linear-gradient(var(--card-bg), var(--card-bg)), var(--border-grad);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  border: 1.5px solid transparent;
+  border-radius: 20px;
+  padding: 32px 22px 26px;
+  cursor: default;
+  transition: background-image 0.4s ease, box-shadow 0.4s ease, transform 0.4s ease;
+}
+
+a.judge-card { cursor: pointer; }
+
+.judge-card:hover,
+.judge-card:focus-visible,
+.judge-card.is-active {
+  --border-grad: linear-gradient(135deg, #7C3AED, #22D3EE);
+  background: var(--card-bg-active);
+  background-image: linear-gradient(var(--card-bg-active), var(--card-bg-active)), var(--border-grad);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  transform: translateY(-6px);
+  box-shadow:
+    0 20px 40px rgba(0, 0, 0, 0.45),
+    0 0 30px rgba(124, 58, 237, 0.25),
+    0 0 30px rgba(34, 211, 238, 0.25);
+  outline: none;
+}
+
+.judge-photo-wrap {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  padding: 3px;
+  margin-bottom: 20px;
+  background: rgba(90, 200, 250, 0.28);
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+
+.judge-card:hover .judge-photo-wrap,
+.judge-card:focus-visible .judge-photo-wrap,
+.judge-card.is-active .judge-photo-wrap {
+  background: var(--accent);
+  box-shadow: 0 0 22px var(--accent-glow);
+}
+
+.judge-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: #0A0A0F;
+}
+
+.judge-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+}
+
+.judge-role {
+  font-family: 'Inter', sans-serif;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+  transition: color 0.4s ease;
+}
+
+.judge-company {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  color: var(--text-secondary);
+  opacity: 0.75;
+  margin: 2px 0 0;
+  transition: color 0.4s ease;
+}
+
+.judge-card:hover .judge-role,
+.judge-card:hover .judge-company,
+.judge-card:focus-visible .judge-role,
+.judge-card:focus-visible .judge-company,
+.judge-card.is-active .judge-role,
+.judge-card.is-active .judge-company {
+  color: var(--accent);
+}
+
+/* LinkedIn chip — hidden/dim at rest, appears on hover / mobile active state */
+
+.judge-linkedin {
+  width: 34px;
+  height: 34px;
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  opacity: 0.35;
+  transform: scale(0.92);
+  transition: opacity 0.35s ease, transform 0.35s ease, background 0.35s ease;
+}
+
+.judge-linkedin svg {
+  width: 16px;
+  height: 16px;
+  fill: var(--accent);
+  transition: fill 0.35s ease;
+}
+
+.judge-card:hover .judge-linkedin,
+.judge-card:focus-visible .judge-linkedin,
+.judge-card.is-active .judge-linkedin {
+  opacity: 1;
+  transform: scale(1);
+  background: var(--accent);
+}
+
+.judge-card:hover .judge-linkedin svg,
+.judge-card:focus-visible .judge-linkedin svg,
+.judge-card.is-active .judge-linkedin svg {
+  fill: #050505;
+}
+
+/* Cards with no LinkedIn on file: no chip rendered, card stays non-clickable (div, not a) */
+
+@media (prefers-reduced-motion: reduce) {
+  .judge-card,
+  .judge-photo-wrap,
+  .judge-linkedin,
+  .judge-role,
+  .judge-company {
+    transition: none !important;
+  }
+  .judge-card:hover,
+  .judge-card.is-active {
+    transform: none;
+  }
+}
+
