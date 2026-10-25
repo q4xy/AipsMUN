@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIPS MUN 2026 | Model United Nations</title>
+
+  <!-- Google Fonts: Playfair Display for headings and Inter for body and interface text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="conference-hall.jpg">
+  <link rel="preload" as="image" href="public/assets/lakshmi-praba.jpeg" fetchpriority="high">
+  <link rel="preload" as="image" href="public/assets/raheesh.png" fetchpriority="high">
+  <link rel="preload" as="image" href="public/assets/vishveshwaran.jpeg" fetchpriority="high">
+  <link rel="preload" as="image" href="public/assets/lakshya.jpeg" fetchpriority="high">
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="atelier.css" />
+  <style>
+    .footer-credit .developer-highlight {
+      color: #f2d98b;
+      font-weight: 800;
+      text-shadow: 0 0 8px rgba(242, 217, 139, 0.45), 0 0 18px rgba(212, 175, 55, 0.25);
+    }
+  </style>
+
+  <!-- Firebase remains in use for background-guide configuration. -->
+  <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+  <div class="top-strip" aria-label="Conference information">
+    <span class="top-strip-label"><span aria-hidden="true">•</span> Official Diplomatic Portal · Session 2026</span>
+    <span class="top-strip-dates">Conference dates: Nov 13, 2026 · Padappai, Chennai</span>
+  </div>
+
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- CELESTIAL BACKGROUND WITH AIPS EMBLEM WATERMARK & CONSTELLATIONS -->
+  <div class="aips-celestial-bg" aria-hidden="true">
+    <canvas id="constellationCanvas" class="constellation-canvas"></canvas>
+    <div class="aips-cosmic-glow"></div>
+  </div>
+  <canvas class="bg-canvas-layer" id="fluidCanvas" aria-hidden="true"></canvas>
+  <div class="cursor-dot" aria-hidden="true"></div>
+
+  <a href="#home" class="official-shield-badge" aria-label="AIPS MUN Official Badge">
+    <div class="badge-crest-wrap">
+      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Official Crest" class="badge-crest" />
+    </div>
+    <div class="badge-banner-plate">
+      <span class="badge-label-official">OFFICIAL</span>
+    </div>
+    <div class="badge-text-group">
+      <span class="badge-edition">AIPS MUN</span>
+      <span class="badge-year">2026</span>
+      <span class="badge-sub">CHENNAI</span>
+    </div>
+  </a>
+
+  <!-- RIGHT-SIDE ANCHORED DIPLOMATIC SHIELD BADGE & QUICK RAIL -->
+  <aside class="side-rail-container" aria-label="Official Conference Portal Rail">
+    <nav class="vertical-action-rail" aria-label="Quick Navigation">
+      <div class="rail-indicator-line"></div>
+      <ul class="rail-links">
+        <li><a href="#register" class="rail-link"><span>REGISTRATION</span></a></li>
+        <li><a href="#committees" class="rail-link"><span>COMMITTEES</span></a></li>
+        <li><a href="#timeline" class="rail-link"><span>TIMELINE</span></a></li>
+        <li><a href="#faqs" class="rail-link"><span>FAQS</span></a></li>
+        <li><a href="#secretariat" class="rail-link"><span>SECRETARIAT</span></a></li>
+      </ul>
+      <div class="rail-indicator-dot"></div>
+    </nav>
+  </aside>
+
+  <a class="nav-brand" href="#home" aria-label="AIPS MUN home">
+    <div class="nav-logo-slot">
+      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Crest" />
+    </div>
+    <div class="nav-titles">
+      <span class="nav-title-main">AIPS MUN 2026</span>
+    </div>
+  </a>
+
+  <!-- NAVBAR (PEC HACKS SLEEK COMPACT STYLE: NO HAMBURGER BUTTON, LOW HEIGHT, CRISP TOPICS) -->
+  <nav class="navbar" aria-label="Main navigation">
+    <ul class="nav-menu" id="primary-navigation">
+      <li><a class="nav-item" href="#conference-intro">About</a></li>
+      <li><a class="nav-item" href="#committees">Committees</a></li>
+      <li><a class="nav-item" href="#secretariat">Secretariat</a></li>
+      <li><a class="nav-item" href="#chairpersons">Chairpersons</a></li>
+      <li><a class="nav-item" href="#timeline">Schedule</a></li>
+      <li><a class="nav-item" href="#faqs">FAQs</a></li>
+      <li class="nav-register-slot">
+        <a class="btn-nav-register registration-link" data-registration-link href="#register">Register</a>
+      </li>
+    </ul>
+  </nav>
+
+  <!-- Continuous conference page -->
+  <main class="page-host" id="main-content">
+
+    <div class="home-sections">
+      <section class="hero-section" id="home">
+        <div class="hero-bg-media" aria-hidden="true">
+          <img src="conference-hall.jpg" alt="" class="hero-bg-photo" />
+          <div class="hero-bg-overlay"></div>
+          <div class="hero-bg-grid"></div>
+        </div>
+
+        <div class="hero-pixel-wrap">
+          <div class="hero-eyebrow-pill">
+            <span class="pulse-dot"></span>
+            <span class="pill-text">ALWIN INTERNATIONAL PUBLIC SCHOOL · PADAPPAI, CHENNAI</span>
+          </div>
+
+          <div class="hero-title-box">
+            <h1 class="hero-main-title">AIPS MUN 2026</h1>
+          </div>
+
+          <div class="hero-event-info">
+            <h2 class="hero-conference-subline">DIPLOMACY THROUGH CONSENSUS &amp; ACTION</h2>
+            <p class="hero-description font-serif-body">
+              A day of rigorous debate, strategic negotiation, and collaborative problem-solving for the Alwin International Public School community.
+            </p>
+            <div class="hero-date-badge">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span>13 NOVEMBER 2026 • AIPS MUN 2026• PADAPPAI, CHENNAI</span>
+            </div>
+          </div>
+
+          <!-- Two Wide Action Buttons -->
+          <div class="hero-actions-pill-row">
+            <a class="btn-hero-pill btn-hero-primary registration-link" data-registration-link href="#register">
+              <span>REGISTER NOW</span>
+              <svg class="pill-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </a>
+            <a class="btn-hero-pill btn-hero-secondary" href="#committees">
+              <span>EXPLORE COMMITTEES</span>
+              <svg class="pill-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
+            </a>
+          </div>
+
+          <p class="registration-warning hero-registration-warning">AI-generated responses will be strictly discarded.</p>
+
+          <!-- 4-Card Live Countdown Timer -->
+          <div class="hero-countdown-wrap" aria-labelledby="countdown-heading">
+            <span id="countdown-heading" class="countdown-eyebrow">CONFERENCE COMMENCEMENT COUNTDOWN</span>
+            <div class="countdown-grid" role="timer" aria-label="Countdown to AIPS MUN 2026 opening">
+              <div class="cd-card">
+                <div class="cd-number-wrap">
+                  <span class="cd-number" id="cd-days">--</span>
+                </div>
+                <span class="cd-label">DAYS</span>
+                <div class="cd-card-glow"></div>
+              </div>
+              <div class="cd-card">
+                <div class="cd-number-wrap">
+                  <span class="cd-number" id="cd-hours">--</span>
+                </div>
+                <span class="cd-label">HOURS</span>
+                <div class="cd-card-glow"></div>
+              </div>
+              <div class="cd-card">
+                <div class="cd-number-wrap">
+                  <span class="cd-number" id="cd-mins">--</span>
+                </div>
+                <span class="cd-label">MINUTES</span>
+                <div class="cd-card-glow"></div>
+              </div>
+              <div class="cd-card">
+                <div class="cd-number-wrap">
+                  <span class="cd-number" id="cd-secs">--</span>
+                </div>
+                <span class="cd-label">SECONDS</span>
+                <div class="cd-card-glow"></div>
+              </div>
+            </div>
+            <p id="heroCountdownStatus" class="countdown-status-msg" role="status" aria-live="polite"></p>
+          </div>
+
+          <a class="scroll-cue" href="#conference-intro" aria-label="Scroll to conference information"><span></span>Scroll to explore</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="post-hero-content">
+      <section class="conference-intro content-wrap" id="conference-intro">
+        <div class="intro-mark reveal-on-scroll">
+          <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN 2026 emblem" loading="lazy" />
+          <span>Deliberation · Dialogue · Discovery</span>
+        </div>
+        <div class="intro-copy reveal-on-scroll">
+          <span class="eyebrow">AIPS MUN · 2026</span>
+          <h2 class="font-formal">A school conference built around the work of diplomacy.</h2>
+          <p>AIPS MUN is an intra-school parliamentary simulation hosted by Alwin International Public School. On 13 November, delegates will research their agendas, represent assigned perspectives, and work through debate and negotiation in committee.</p>
+          <p>The programme brings together the United Nations Security Council (UNSC), Economic and Social Council (ECOSOC), Continuous Crisis Committee (CCC), and International Press Corps (IPC).</p>
+          <div class="intro-facts">
+            <span><strong>13 November 2026</strong>Conference date</span>
+            <span><strong>Padappai, Chennai</strong>Alwin International Public School</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="content-wrap secretary-message" id="secretary-message">
+        <div class="sec-letter-card reveal-on-scroll">
+          <figure class="letter-photo letter-photo-emblem">
+            <img src="image-removebg-preview (4).png" alt="AIPS MUN United Nations Emblem" loading="lazy" />
+            <figcaption>DELIBERATION · DIALOGUE · DISCOVERY</figcaption>
+          </figure>
+          <div class="sec-letter-copy">
+            <h2 class="font-formal letter-heading">Delegation</h2>
+            <span class="letter-office">OFFICE OF THE SECRETARY-GENERAL</span>
+
+            <div class="sec-letter-text font-serif-body">
+              <p>
+                Distinguished Faculty Advisors, Head Delegates, and Esteemed Participants,
+              </p>
+              <p>
+                On behalf of the Secretariat and Executive Boards of AIPS MUN 2026, it is our distinct honour to invite delegations to the upcoming edition of our parliamentary simulation on November 13, 2026.
+              </p>
+              <p>
+                The world stage demands more than rhetoric; it demands rigorous substantive synthesis, strategic negotiation, and the courage to find common ground amidst ideological gridlock. Whether addressing structural inequalities in ECOSOC, guarding global security in the Security Council, responding to rapid shifts in the Continuous Crisis Committee, or chronicling events with the International Press Corps, every delegate will be challenged to practise diplomatic acumen.
+              </p>
+              <div class="letter-signatures">
+                <div class="sig-block">
+                  <strong>Lakshmi Praba</strong>
+                  <span>SECRETARY-GENERAL, AIPS MUN 2026</span>
+                </div>
+                <div class="sig-block">
+                  <strong>Raheesh</strong>
+                  <span>DEPUTY SECRETARY-GENERAL, AIPS MUN 2026</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="objectives-section content-wrap" id="objectives">
+        <div class="objectives-heading reveal-on-scroll">
+          <span class="eyebrow">Learning through participation</span>
+          <h2 class="main-heading font-formal">The practice behind every resolution</h2>
+          <p>Conference debate is a chance to build skills through preparation, respectful exchange, and shared work.</p>
+        </div>
+        <div class="objectives-list">
+          <article class="reveal-on-scroll"><span class="objective-number">01</span><div><h3>Research with context</h3><p>Understand the agenda, the institutions involved, and the perspectives represented in the room.</p></div></article>
+          <article class="reveal-on-scroll"><span class="objective-number">02</span><div><h3>Speak with clarity</h3><p>Present an argument, listen closely, and respond to ideas with evidence and respect.</p></div></article>
+          <article class="reveal-on-scroll"><span class="objective-number">03</span><div><h3>Negotiate in good faith</h3><p>Find common ground across differing positions while explaining the priorities you represent.</p></div></article>
+          <article class="reveal-on-scroll"><span class="objective-number">04</span><div><h3>Draft practical resolutions</h3><p>Turn discussion into clear proposals that can be considered and refined together.</p></div></article>
+        </div>
+      </section>
+    <!-- ================= VIEW 2: COMMITTEES ================= -->
+    <div id="committees" class="page-section">
+      <section class="content-wrap">
+        <div class="formal-heading-box reveal-on-scroll">
+          <span class="eyebrow">Conference Committees</span>
+          <h2 class="main-heading font-formal">Committees & Agendas</h2>
+        </div>
+
+        <div class="committees-grid">
+          <article class="comm-card committee-unsc reveal-on-scroll">
+            <header class="committee-card-header">
+              <div class="comm-logo-frame"><img src="image-removebg-preview (6).png" alt="UNSC supplied emblem" loading="lazy" /></div>
+              <div><span class="comm-code font-formal">UNSC <span class="committee-symbol" aria-hidden="true">🛡️</span></span><span class="comm-scope-badge">United Nations Security Council</span></div>
+            </header>
+            <div class="committee-card-content">
+              <span class="agenda-heading">Agenda</span>
+              <h3 class="committee-agenda font-formal">The Iranian Nuclear Question: Balancing Non-Proliferation, Sovereign Safeguards, and Regional Security</h3>
+              <div class="committee-scope"><span class="agenda-heading">Scope</span><p>Address uranium enrichment levels, IAEA verification protocols, Resolution 2231 snapback disputes, and multilateral consensus under Chapter VII powers.</p></div>
+            </div>
+            <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('UNSC')">Open Committee Dossier</button>
+          </article>
+
+          <article class="comm-card committee-ecosoc reveal-on-scroll">
+            <header class="committee-card-header">
+              <div class="comm-logo-frame"><img src="image-removebg-preview (5).png" alt="ECOSOC supplied emblem" loading="lazy" /></div>
+              <div><span class="comm-code font-formal">ECOSOC <span class="committee-symbol" aria-hidden="true">🌐💡</span></span><span class="comm-scope-badge">Economic and Social Council</span></div>
+            </header>
+            <div class="committee-card-content">
+              <span class="agenda-heading">Agenda</span>
+              <h3 class="committee-agenda font-formal">Bridging the Global Digital Divide: Ensuring Equitable Access to Technology, Information, and Economic Opportunities</h3>
+              <div class="committee-scope"><span class="agenda-heading">Scope</span><p>Tackle compute monopolies, deployment of Modular Digital Public Infrastructure (DPI), data sovereignty, and non-debt financing frameworks.</p></div>
+            </div>
+            <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('ECOSOC')">Open Committee Dossier</button>
+          </article>
+
+          <article class="comm-card committee-ccc reveal-on-scroll">
+            <header class="committee-card-header">
+              <div class="comm-logo-frame logo-frame-expanded"><img src="image-removebg-preview (7).png" class="logo-enlarge-fix" alt="CCC supplied emblem" loading="lazy" /></div>
+              <div><span class="comm-code font-formal">CCC <span class="committee-symbol" aria-hidden="true">⚡🚨</span></span><span class="comm-scope-badge">Continuous Crisis Committee</span></div>
+            </header>
+            <div class="committee-card-content">
+              <span class="agenda-heading">Crisis Scenario</span>
+              <h3 class="committee-agenda font-formal">Super El Niño: Ecological Catastrophe, Crop Failures, and Transboundary Resource Wars</h3>
+              <div class="committee-scope"><span class="agenda-heading">Scope</span><p>A fast-paced executive war cabinet responding to real-time intelligence injections, militarized resource flashpoints, and portfolio backroom directives.</p></div>
+            </div>
+            <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('CCC')">Open Committee Dossier</button>
+          </article>
+
+          <article class="comm-card committee-ipc reveal-on-scroll">
+            <header class="committee-card-header">
+              <div class="comm-logo-frame"><img src="image-removebg-preview (9).png" alt="IPC supplied emblem" loading="lazy" /></div>
+              <div><span class="comm-code font-formal">IPC <span class="committee-symbol" aria-hidden="true">📰📸</span></span><span class="comm-scope-badge">International Press Corps</span></div>
+            </header>
+            <div class="committee-card-content">
+              <span class="agenda-heading">Operational Tracks</span>
+              <div class="ipc-tracks">
+                <section class="ipc-track">
+                  <h3 class="ipc-track-title font-formal">Investigative Print Journalism (IPJ) <span aria-hidden="true">✍️</span></h3>
+                  <p>Real-time bulletins, committee exposés, and rigorous press conferences under tight deadlines.</p>
+                </section>
+                <section class="ipc-track">
+                  <h3 class="ipc-track-title font-formal">International Press Photography (IPP) <span aria-hidden="true">📷</span></h3>
+                  <p>Candid visual storytelling using professional DSLR/Mirrorless cameras to capture the essence of diplomacy.</p>
+                </section>
+              </div>
+            </div>
+            <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('IPC')">Open Committee Dossier</button>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= VIEW 3: SECRETARIAT ================= -->
+    <div id="secretariat" class="page-section">
+      <section class="content-wrap">
+        <div class="formal-heading-box reveal-on-scroll">
+          <span class="eyebrow">Executive Leadership</span>
+          <h2 class="main-heading font-formal">The Secretariat</h2>
+        </div>
+
+        <div class="profile-grid">
+          <!-- Sec-Gen: Lakshmi Praba -->
+          <div class="cinema-card leadership-card reveal-on-scroll" data-profile-name="Lakshmi Praba" data-profile-role="Secretary-General" data-profile-badge="Supreme Secretariat Council" data-profile-monogram="LP" data-profile-quote="Diplomacy is not the absence of friction, but the mastery of its direction." data-profile-brief="Architecting multilateral integrity, institutional liaison across school leadership, and summit execution." data-profile-biography="Lakshmi Praba brings seasons of high-stakes diplomatic simulation experience. As Secretary-General, she leads the plenary agenda with decisive consensus-building and an unyielding commitment to diplomatic decorum." data-profile-mandate="Preserving high parliamentary order, ensuring inter-council diplomacy runs without deadlock, and evaluating aggregate delegate excellence.">
+            <div class="card-photo-box" style="display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, #0e1b38 0%, #030611 100%);">
+              <span class="council-flag-badge">SG</span>
+              <img class="leadership-card-photo" src="public/assets/lakshmi-praba.jpeg" alt="Lakshmi Praba" fetchpriority="high" decoding="async" onerror="this.hidden=true; this.nextElementSibling.hidden=false" />
+              <div class="monogram-crest" hidden>
+                <span class="font-formal">LP</span>
+              </div>
+              <div class="card-photo-overlay"></div>
+            </div>
+            <div class="card-meta-content">
+              <div>
+                <h3 class="card-name font-formal">Lakshmi Praba</h3>
+                <span class="card-role">Secretary-General</span>
+              </div>
+              <p class="leadership-quote">“Diplomacy is not the absence of friction, but the mastery of its direction.”</p>
+              <button class="leadership-dossier-link" type="button" data-profile-dossier>Access Profile Dossier <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+
+          <!-- Deputy Sec-Gen: Raheesh -->
+          <div class="cinema-card leadership-card reveal-on-scroll" data-profile-name="Raheesh" data-profile-role="Deputy Secretary-General" data-profile-badge="Academic & Protocol Directorate" data-profile-monogram="R" data-profile-quote="True consensus emerges only when delegates move beyond pre-scripted speeches." data-profile-brief="Directing academic rigor, parliamentary protocol (ROP), and committee executive affairs." data-profile-biography="Raheesh oversees procedural compliance and academic substance across all four chambers. Renowned for analytical precision, he ensures debate remains grounded in real international law." data-profile-mandate="Standardizing draft resolution metrics, arbitrating rule ambiguities, and orchestrating crisis interventions.">
+            <div class="card-photo-box" style="display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, #0e1b38 0%, #030611 100%);">
+              <span class="council-flag-badge">DSG</span>
+              <img class="leadership-card-photo" src="public/assets/raheesh.png" alt="Raheesh" fetchpriority="high" decoding="async" onerror="this.hidden=true; this.nextElementSibling.hidden=false" />
+              <div class="monogram-crest" hidden>
+                <span class="font-formal">RS</span>
+              </div>
+              <div class="card-photo-overlay"></div>
+            </div>
+            <div class="card-meta-content">
+              <div>
+                <h3 class="card-name font-formal">Raheesh</h3>
+                <span class="card-role">Deputy Secretary-General</span>
+              </div>
+              <p class="leadership-quote">“True consensus emerges only when delegates move beyond pre-scripted speeches.”</p>
+              <button class="leadership-dossier-link" type="button" data-profile-dossier>Access Profile Dossier <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+
+          <!-- Director-General: Vishveshwaran -->
+          <div class="cinema-card leadership-card reveal-on-scroll" data-profile-name="Vishveshwaran" data-profile-role="Director-General" data-profile-badge="Operations & Logistics Command" data-profile-monogram="V" data-profile-quote="Flawless logistics is the invisible foundation upon which world-class debate is built." data-profile-brief="Commanding logistical readiness, venue infrastructure, resource security, and timeline execution." data-profile-biography="Vishveshwaran serves as the operational anchor of AIPS MUN 2026. Managing the movement of delegates and chamber configurations, he coordinates rapid-deployment logistical efficiency." data-profile-mandate="Overseeing council chambers, technical infrastructure, delegation support, and plenary synchronization.">
+            <div class="card-photo-box" style="display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, #0e1b38 0%, #030611 100%);">
+              <span class="council-flag-badge">DG</span>
+              <img class="leadership-card-photo" src="public/assets/vishveshwaran.jpeg" alt="Vishveshwaran" fetchpriority="high" decoding="async" onerror="this.hidden=true; this.nextElementSibling.hidden=false" />
+              <div class="monogram-crest" hidden>
+                <span class="font-formal">VW</span>
+              </div>
+              <div class="card-photo-overlay"></div>
+            </div>
+            <div class="card-meta-content">
+              <div>
+                <h3 class="card-name font-formal">Vishveshwaran</h3>
+                <span class="card-role">Director-General</span>
+              </div>
+              <p class="leadership-quote">“Flawless logistics is the invisible foundation upon which world-class debate is built.”</p>
+              <button class="leadership-dossier-link" type="button" data-profile-dossier>Access Profile Dossier <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+
+          <!-- Head of Delegate Affairs: Lakshya -->
+          <div class="cinema-card leadership-card reveal-on-scroll" data-profile-name="Lakshya" data-profile-role="Head of Delegate Affairs" data-profile-badge="Registration & Delegate Protocol" data-profile-monogram="L" data-profile-quote="Every delegate deserves a fair stage and a rigorous trial of intellect." data-profile-brief="Coordinating internal communications, country allocations, and delegate liaison." data-profile-biography="Lakshya connects enrolled delegates with the Secretariat. With a sharp eye for diplomacy and delegation welfare, he ensures every delegate steps into the chamber fully equipped." data-profile-mandate="Allocation matrix curation, delegation protocol inquiries, and dispute mediation.">
+            <div class="card-photo-box" style="display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, #0e1b38 0%, #030611 100%);">
+              <span class="council-flag-badge">HOD</span>
+              <img class="leadership-card-photo" src="public/assets/lakshya.jpeg" alt="Lakshya" fetchpriority="high" decoding="async" onerror="this.hidden=true; this.nextElementSibling.hidden=false" />
+              <div class="monogram-crest" hidden>
+                <span class="font-formal">LK</span>
+              </div>
+              <div class="card-photo-overlay"></div>
+            </div>
+            <div class="card-meta-content">
+              <div>
+                <h3 class="card-name font-formal">Lakshya</h3>
+                <span class="card-role">Head of Delegate Affairs</span>
+              </div>
+              <p class="leadership-quote">“Every delegate deserves a fair stage and a rigorous trial of intellect.”</p>
+              <button class="leadership-dossier-link" type="button" data-profile-dossier>Access Profile Dossier <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </div>
+
+        <dialog class="leadership-dossier-dialog" aria-labelledby="leadershipDossierName">
+          <button class="leadership-dossier-close" type="button" aria-label="Close profile dossier">×</button>
+          <div class="leadership-dossier-heading">
+            <span class="leadership-dossier-monogram" data-dossier-monogram aria-hidden="true"></span>
+            <div>
+              <span class="leadership-dossier-badge" data-dossier-badge></span>
+              <h3 id="leadershipDossierName" data-dossier-name></h3>
+              <p data-dossier-role></p>
+            </div>
+          </div>
+          <section>
+            <h4>Executive Brief</h4>
+            <p data-dossier-brief></p>
+          </section>
+          <section>
+            <h4>Biographical Story &amp; Background</h4>
+            <p data-dossier-biography></p>
+          </section>
+          <section>
+            <h4>Mandate &amp; Expectations For Delegates</h4>
+            <p data-dossier-mandate></p>
+          </section>
+          <button class="leadership-dossier-dismiss" type="button">Close Executive Dossier</button>
+        </dialog>
+      </section>
+    </div>
+
+    <!-- ================= VIEW 4: CHAIRPERSONS ================= -->
+    <div id="chairpersons" class="page-section">
+      <section class="content-wrap">
+        <div class="formal-heading-box reveal-on-scroll">
+          <span class="eyebrow">Dais Leadership Directorate</span>
+          <h2 class="main-heading font-formal">Executive Boards by Committee</h2>
+          <p style="color: var(--text-muted); font-size: 0.95rem; max-width: 680px; margin: 1rem auto 0;">
+            Explore the dais board and substantive mandate for each distinct chamber. Select any committee below to review its chairs and procedural dossier.
+          </p>
+        </div>
+
+        <div class="chamber-roster-grid">
+          
+          <!-- ECOSOC CHAMBER BANNER -->
+          <article class="chamber-card reveal-on-scroll">
+            <div class="chamber-card-bg"></div>
+            <div class="chamber-content">
+              <div class="chamber-head">
+                <div class="comm-logo-frame" style="width: 60px; height: 60px;">
+                  <img src="image-removebg-preview (5).png" alt="ECOSOC" />
+                </div>
+                <div>
+                  <span class="comm-code font-formal">ECOSOC</span>
+                  <span class="comm-scope-badge">Economic & Social Council</span>
+                </div>
+              </div>
+              <p class="chamber-desc">Overseeing sustainable industrial transition, sovereign debt stabilization, and global development frameworks.</p>
+              <div class="chamber-dais-preview">
+                <div class="dais-tag"><span>Chair:</span> Lakshmi Praba</div>
+                <div class="dais-tag"><span>Co-Chair:</span> Raheesh</div>
+              </div>
+              <button class="btn-outline-gold" type="button" style="width: 100%; margin-top: 1.2rem;" onclick="openChamberModal('ECOSOC')">Open ECOSOC Dais & Brief →</button>
+            </div>
+          </article>
+
+          <!-- UNSC CHAMBER BANNER -->
+          <article class="chamber-card reveal-on-scroll">
+            <div class="chamber-card-bg"></div>
+            <div class="chamber-content">
+              <div class="chamber-head">
+                <div class="comm-logo-frame" style="width: 60px; height: 60px;">
+                  <img src="image-removebg-preview (6).png" alt="UNSC" />
+                </div>
+                <div>
+                  <span class="comm-code font-formal">UNSC</span>
+                  <span class="comm-scope-badge">Security Council</span>
+                </div>
+              </div>
+              <p class="chamber-desc">Adjudicating Chapter VII resolutions, armed conflict cessation, sanctions enforcement, and international territorial defense.</p>
+              <div class="chamber-dais-preview">
+                <div class="dais-tag"><span>Chair:</span> Vishveshwaran</div>
+                <div class="dais-tag"><span>Co-Chair:</span> Mithun</div>
+                <div class="dais-tag"><span>Vice Chair:</span> Jovita</div>
+              </div>
+              <button class="btn-outline-gold" type="button" style="width: 100%; margin-top: 1.2rem;" onclick="openChamberModal('UNSC')">Open UNSC Dais & Brief →</button>
+            </div>
+          </article>
+
+          <!-- CCC CHAMBER BANNER -->
+          <article class="chamber-card reveal-on-scroll">
+            <div class="chamber-card-bg"></div>
+            <div class="chamber-content">
+              <div class="chamber-head">
+                <div class="comm-logo-frame logo-frame-expanded" style="width: 60px; height: 60px;">
+                  <img src="image-removebg-preview (7).png" class="logo-enlarge-fix" alt="CCC" />
+                </div>
+                <div>
+                  <span class="comm-code font-formal">CCC</span>
+                  <span class="comm-scope-badge">Continuous Crisis Committee</span>
+                </div>
+              </div>
+              <p class="chamber-desc">A fast-paced executive war cabinet responding to real-time intelligence injections, militarized resource flashpoints, and portfolio backroom directives.</p>
+              <div class="chamber-dais-preview">
+                <div class="dais-tag"><span>Co-Chair:</span> Lakshya</div>
+                <div class="dais-tag"><span>Co-Chair:</span> Siddharth</div>
+              </div>
+              <button class="btn-outline-gold" type="button" style="width: 100%; margin-top: 1.2rem;" onclick="openChamberModal('CCC')">Open CCC Dais & Brief →</button>
+            </div>
+          </article>
+
+          <!-- IPC CHAMBER BANNER -->
+          <article class="chamber-card reveal-on-scroll">
+            <div class="chamber-card-bg"></div>
+            <div class="chamber-content">
+              <div class="chamber-head">
+                <div class="comm-logo-frame" style="width: 60px; height: 60px;">
+                  <img src="image-removebg-preview (9).png" alt="IPC" />
+                </div>
+                <div>
+                  <span class="comm-code font-formal">IP</span>
+                  <span class="comm-scope-badge">International Press Corps</span>
+                </div>
+              </div>
+              <p class="chamber-desc">The conference news bureau: investigative questioning, impromptu press conferences, real-time photographic archives, and bulletins.</p>
+              <div class="chamber-dais-preview">
+                <div class="dais-tag"><span>Head of IPJ:</span> Shriram</div>
+                <div class="dais-tag"><span>Head of IPP:</span> Hafsah</div>
+              </div>
+              <button class="btn-outline-gold" type="button" style="width: 100%; margin-top: 1.2rem;" onclick="openChamberModal('IPC')">Open IPC Dais & Brief →</button>
+            </div>
+          </article>
+
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= DELEGATE RESOURCE PACK ================= -->
+    <div id="resources" class="page-section">
+      <section class="content-wrap resource-section">
+        <div class="resource-section-heading reveal-on-scroll">
+          <div class="resource-heading-copy">
+            <span class="eyebrow">Preparation Materials</span>
+            <h2 class="main-heading font-formal">Delegate Resource Pack</h2>
+            <p>Everything you need to prepare for the conference, from committee background guides to rules of procedure and position paper templates.</p>
+          </div>
+          <aside class="resource-brochure-cta" aria-labelledby="resource-brochure-title">
+            <div class="resource-brochure-copy">
+              <span class="resource-brochure-kicker">Conference handbook</span>
+              <h3 id="resource-brochure-title">Your essential conference preparation resources</h3>
+              <p class="resource-brochure-status" id="brochureAvailability">Download the official AIPS MUN 2026 conference brochure.</p>
+            </div>
+            <a class="resource-brochure-button" href="AIPS%20MUN%202026%20Official%20Conference%20Brochure%20(11).pdf" download="AIPS MUN 2026 Official Conference Brochure.pdf" aria-describedby="brochureAvailability">
+              DOWNLOAD DELEGATE BROCHURE
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            </a>
+          </aside>
+        </div>
+
+        <div class="resource-pack-grid reveal-on-scroll">
+          <article class="resource-card">
+            <div class="resource-card-top">
+              <span class="resource-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="13" y2="11"/></svg>
+              </span>
+              <span class="resource-format">PDF · 4 committees</span>
+            </div>
+            <h3 class="resource-title font-formal">Committee Background Guides</h3>
+            <p class="resource-desc">In-depth research dossiers for UNSC, ECOSOC, CCC, and IPC, covering agenda history, key stakeholders, recent developments, and recommended reading.</p>
+            <div class="resource-card-footer">
+              <button class="resource-btn" type="button" disabled>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                DOWNLOAD GUIDES · PDF
+              </button>
+              <span class="resource-unavailable">File not added</span>
+            </div>
+          </article>
+
+          <article class="resource-card">
+            <div class="resource-card-top">
+              <span class="resource-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+              </span>
+              <span class="resource-format">PDF · Procedure</span>
+            </div>
+            <h3 class="resource-title font-formal">Rules of Procedure (ROP)</h3>
+            <p class="resource-desc">A practical guide to motions, points, yields, voting blocs, amendments, and rights of reply for new and experienced delegates.</p>
+            <div class="resource-card-footer">
+              <button class="resource-btn" type="button" disabled>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                DOWNLOAD ROP · PDF
+              </button>
+              <span class="resource-unavailable">File not added</span>
+            </div>
+          </article>
+
+          <article class="resource-card">
+            <div class="resource-card-top">
+              <span class="resource-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </span>
+              <span class="resource-format">DOCX · Template</span>
+            </div>
+            <h3 class="resource-title font-formal">Position Paper Template</h3>
+            <p class="resource-desc">An official format for delegate position papers, with guidance on structure, citations, policy recommendations, and submission protocol.</p>
+            <div class="resource-card-footer">
+              <button class="resource-btn" type="button" disabled>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                DOWNLOAD TEMPLATE · DOCX
+              </button>
+              <span class="resource-unavailable">File not added</span>
+            </div>
+          </article>
+
+          <article class="resource-card">
+            <div class="resource-card-top">
+              <span class="resource-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </span>
+              <span class="resource-format">PDF · Writing guide</span>
+            </div>
+            <h3 class="resource-title font-formal">Resolution Writing Guide</h3>
+            <p class="resource-desc">A step-by-step guide to working papers, preambulatory and operative clauses, amendments, and common formatting errors.</p>
+            <div class="resource-card-footer">
+              <button class="resource-btn" type="button" disabled>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                DOWNLOAD GUIDE · PDF
+              </button>
+              <span class="resource-unavailable">File not added</span>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= CONFERENCE TIMELINE ================= -->
+    <div id="timeline" class="page-section timeline-embedded">
+      <section class="content-wrap">
+        <div class="formal-heading-box reveal-on-scroll">
+          <span class="eyebrow">Official Single-Day Protocol · Friday, 13 November 2026 · Padappai, Chennai</span>
+          <h2 class="main-heading font-formal">Conference Timeline</h2>
+          <p>The published programme for AIPS MUN 2026 · Model United Nations, from opening plenary to valedictory ceremony. All times in IST (UTC+05:30).</p>
+        </div>
+
+        <section class="timeline-countdown-panel reveal-on-scroll" aria-labelledby="timeline-countdown-heading">
+          <div>
+            <span class="timeline-kicker">Conference opening</span>
+            <h3 id="timeline-countdown-heading" class="font-formal">The session begins in</h3>
+            <p id="timelineCountdownStatus" class="timeline-countdown-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="countdown-cluster timeline-countdown" id="timelineCountdown" role="timer" aria-label="Countdown to the conference opening">
+            <div class="dial-card"><span class="num" id="timelineDays">--</span><span class="lbl">Days</span></div>
+            <div class="dial-card"><span class="num" id="timelineHours">--</span><span class="lbl">Hours</span></div>
+            <div class="dial-card"><span class="num" id="timelineMinutes">--</span><span class="lbl">Minutes</span></div>
+            <div class="dial-card"><span class="num" id="timelineSeconds">--</span><span class="lbl">Seconds</span></div>
+          </div>
+        </section>
+
+        <ol class="conference-timeline" aria-label="AIPS MUN 2026 conference schedule">
+          <li class="timeline-entry reveal-on-scroll timeline-entry-featured">
+            <time datetime="2026-11-13T09:00:00+05:30"><span>09:00</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Opening plenary</span>
+              <h3>Plenary Assembly &amp; Opening Ceremony</h3>
+              <p>Official commencement, Secretariat welcome address, and introductory keynote in the Main Auditorium.</p>
+              <span class="timeline-duration">09:00 – 09:30</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll">
+            <time datetime="2026-11-13T09:30:00+05:30"><span>09:30</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Committee orientation</span>
+              <h3>RoP Briefing in Committee</h3>
+              <p>Roll call, Dais introductions, procedural orientation by Executive Boards, rules walkthrough, and formal quorum establishment.</p>
+              <span class="timeline-duration">09:30 – 10:00</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll">
+            <time datetime="2026-11-13T10:00:00+05:30"><span>10:00</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Committee session 1</span>
+              <h3>Deliberation Phase I · Committee Session 1</h3>
+              <p>Setting the agenda, General Speakers' List opening addresses, targeted moderated caucuses, and initial crisis injections.</p>
+              <span class="timeline-duration">10:00 – 12:30</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll">
+            <time datetime="2026-11-13T12:30:00+05:30"><span>12:30</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Midday recess</span>
+              <h3>Diplomatic Recess (Delegate Lunch)</h3>
+              <p>Designated dining recess and informal cross-committee consultations and networking in the Dining Commons.</p>
+              <span class="timeline-duration">12:30 – 13:00</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll">
+            <time datetime="2026-11-13T13:00:00+05:30"><span>13:00</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Committee session 2</span>
+              <h3>Deliberation Phase II · Committee Session 2</h3>
+              <p>Intensive unmoderated caucuses, coalition lobbying, working paper drafting, directive authoring, and IPC media scrums.</p>
+              <span class="timeline-duration">13:00 – 15:30</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll">
+            <time datetime="2026-11-13T15:30:00+05:30"><span>15:30</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Resolutions</span>
+              <h3>Legislative Action &amp; Voting</h3>
+              <p>Formal submission, Dais line-by-line review of working papers, introduction of amendments, and final committee voting.</p>
+              <span class="timeline-duration">15:30 – 16:00</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll">
+            <time datetime="2026-11-13T16:00:00+05:30"><span>16:00</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Executive review · EB addressing</span>
+              <h3>Executive Review &amp; Board Addressing</h3>
+              <p>Executive Board debriefing, detailed constructive delegate feedback, retrospective analysis, and scoring finalization.</p>
+              <span class="timeline-duration">16:00 – 16:30</span>
+            </article>
+          </li>
+          <li class="timeline-entry reveal-on-scroll timeline-entry-featured">
+            <time datetime="2026-11-13T16:30:00+05:30"><span>16:30</span><small>13 Nov 2026</small></time>
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <article class="timeline-card">
+              <span class="timeline-kicker">Closing ceremony</span>
+              <h3>Valedictory Ceremony</h3>
+              <p>Presentation of Best Delegate, High Commendation, and Special Mention awards followed by official conference adjournment. Parents must collect their ward from school at 17:30.</p>
+              <span class="timeline-duration">16:30 – 17:30</span>
+            </article>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <section id="register" class="page-section" aria-labelledby="registration-heading">
+      <div class="content-wrap">
+        <div class="portal-box reveal-on-scroll">
+          <div class="registration-emblem" aria-hidden="true">
+            <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="" />
+          </div>
+          <span class="registration-eyebrow">Delegate Registration</span>
+          <h2 id="registration-heading" class="registration-heading font-formal">Join AIPS MUN 2026</h2>
+          <p class="registration-copy">Submit your registration through the official AIPS MUN 2026 form.</p>
+          <a class="btn-gold registration-link" data-registration-link href="https://forms.gle/GXx6Naf9dMiwUrvs7">
+            Register Here
+          </a>
+          <p class="registration-description">The official registration form opens in a new tab.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 6: FAQS (RESEARCHED MUN QUESTIONS) ================= -->
+    <div id="faqs" class="page-section faqs-section">
+      <section class="content-wrap">
+        <div class="formal-heading-box reveal-on-scroll">
+          <span class="eyebrow">Delegate Inquiries & Knowledge Base</span>
+          <h2 class="main-heading font-formal">Frequently Asked Questions</h2>
+          <p style="color: var(--text-slate); margin-top: 10px; max-width: 720px; margin-left: auto; margin-right: auto;">
+            Authoritative guidance on committee preparation, parliamentary rules of procedure, position papers, conference attire, and event protocol.
+          </p>
+        </div>
+
+        <div class="faq-accordion-grid reveal-on-scroll">
+
+          <!-- FAQ 1 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-1" id="faq-q-1">
+              <span class="faq-q-num">01</span>
+              <span class="faq-q-text font-formal">What is Model United Nations (MUN), and what is AIPS MUN 2026?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-1" role="region" aria-labelledby="faq-q-1">
+              <div class="faq-content">
+                <p><strong>Model United Nations (MUN)</strong> is an experiential academic simulation of international multilateral diplomacy. Students take on the roles of official ambassadors and delegates representing United Nations member states, international organizations, or press outlets to debate urgent global dilemmas, draft resolutions, and resolve international crises.</p>
+                <p><strong>AIPS MUN 2026</strong> is the premier intra-school diplomatic conference hosted by <strong>Alwin International Public School</strong> in Padappai, Chennai, scheduled for <strong>Friday, 13 November 2026</strong>. It provides delegates a formal arena to hone substantive research, persuasive oratory, cross-bloc negotiation, and consensus drafting.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 2 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-2" id="faq-q-2">
+              <span class="faq-q-num">02</span>
+              <span class="faq-q-text font-formal">Do first-time delegates need prior Model UN experience to participate?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-2" role="region" aria-labelledby="faq-q-2">
+              <div class="faq-content">
+                <p><strong>No prior experience is necessary!</strong> AIPS MUN 2026 is designed to foster diplomatic talent at all levels, warmly welcoming both newcomers and seasoned delegates.</p>
+                <p>To ensure all participants feel confident and empowered, each committee begins with a dedicated <strong>Rules of Procedure (RoP) Orientation & Dais Briefing from 09:30 to 10:00 AM</strong>. Executive Board directors walk delegates through caucus structures, point and motion formulations, and working paper guidelines before formal debates begin.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 3 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-3" id="faq-q-3">
+              <span class="faq-q-num">03</span>
+              <span class="faq-q-text font-formal">What committees are simulated at AIPS MUN 2026 and what are their mandates?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-3" role="region" aria-labelledby="faq-q-3">
+              <div class="faq-content">
+                <p>The 2026 edition convenes four specialized organs:</p>
+                <ul>
+                  <li><strong>UNSC (United Nations Security Council):</strong> <em>The Iranian Nuclear Question: Balancing Non-Proliferation, Sovereign Safeguards, and Regional Security.</em> Focuses on enrichment benchmarks, IAEA verification, and Chapter VII resolutions.</li>
+                  <li><strong>ECOSOC (Economic and Social Council):</strong> <em>Bridging the Global Digital Divide: Ensuring Equitable Access to Technology, Information, and Economic Opportunities.</em> Addresses compute inequality, digital public infrastructure, and data sovereignty.</li>
+                  <li><strong>CCC (Continuous Crisis Committee):</strong> <em>Super El Niño: Ecological Catastrophe, Crop Failures, and Transboundary Resource Wars.</em> A rapid executive war cabinet responding to real-time intelligence injections and portfolio directives.</li>
+                  <li><strong>IPC (International Press Corps):</strong> Divided into <strong>Investigative Print Journalism (IPJ)</strong> and <strong>International Press Photography (IPP)</strong>, publishing live conference bulletins, holding press briefings, and providing visual chronicles.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 4 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-4" id="faq-q-4">
+              <span class="faq-q-num">04</span>
+              <span class="faq-q-text font-formal">What is a Position Paper, and is it mandatory for conference awards?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-4" role="region" aria-labelledby="faq-q-4">
+              <div class="faq-content">
+                <p>A <strong>Position Paper</strong> is a formal document (1–2 pages) encapsulating your assigned country's foreign policy, historical actions taken under UN conventions, state interests, and constructive proposed clauses for the committee agenda.</p>
+                <p>While delegates may participate without submitting one, <strong>submitting a verified Position Paper prior to committee commencement is mandatory to be eligible for Best Delegate and High Commendation awards</strong>.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 5 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-5" id="faq-q-5">
+              <span class="faq-q-num">05</span>
+              <span class="faq-q-text font-formal">What is the conference policy regarding Artificial Intelligence (AI) tools?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-5" role="region" aria-labelledby="faq-q-5">
+              <div class="faq-content">
+                <p><strong>Strict Zero-Tolerance AI Policy:</strong> Any position paper, speech, working paper, crisis directive, or draft resolution containing AI-generated or machine-synthesized text (such as ChatGPT, Gemini, or Claude) will be <strong>strictly discarded</strong>.</p>
+                <p>AIPS MUN champions human critical thinking, original research, and spontaneous diplomatic eloquence. The Dais and Secretariat conduct automated and substantive originality checks; any submission identified as AI-generated will disqualify the delegate from all award deliberations.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 6 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-6" id="faq-q-6">
+              <span class="faq-q-num">06</span>
+              <span class="faq-q-text font-formal">What is the required dress code for AIPS MUN 2026?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-6" role="region" aria-labelledby="faq-q-6">
+              <div class="faq-content">
+                <p>Delegates must adhere strictly to <strong>Western Business Formal</strong> or national diplomatic formal attire:</p>
+                <ul>
+                  <li><strong>Gentlemen:</strong> Tailored formal shirts, formal trousers, blazers/suits, formal neckties, and polished formal leather shoes.</li>
+                  <li><strong>Ladies:</strong> Formal business suits, blazers with tailored trousers or formal modest skirts, formal blouses, or formal Indian diplomatic attire.</li>
+                  <li>Official Alwin International Public School formal blazer uniform is also recognized.</li>
+                  <li><em>Strictly Prohibited:</em> Jeans, sports shoes, sneakers, t-shirts, hoodies, and casual footwear.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 7 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-7" id="faq-q-7">
+              <span class="faq-q-num">07</span>
+              <span class="faq-q-text font-formal">What are Rules of Procedure (RoP), Moderated Caucuses, and Unmoderated Caucuses?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-7" role="region" aria-labelledby="faq-q-7">
+              <div class="faq-content">
+                <p>Parliamentary procedure organizes debate into clear diplomatic phases:</p>
+                <ul>
+                  <li><strong>General Speakers' List (GSL):</strong> The foundational debate docket where member states deliver their comprehensive opening addresses.</li>
+                  <li><strong>Moderated Caucus:</strong> Structured debate on a specific sub-agenda topic proposed by a delegate motion (e.g., 10 minutes total, 60 seconds per speaker), chaired by the Dais.</li>
+                  <li><strong>Unmoderated Caucus:</strong> Informal lobbying recess where delegates move freely across the chamber to build coalitions, negotiate compromises, and author working papers.</li>
+                  <li><strong>Points & Motions:</strong> Procedural tools delegates raise for Points of Personal Privilege, Points of Order, Points of Parliamentary Inquiry, or to introduce caucuses and draft resolutions.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 8 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-8" id="faq-q-8">
+              <span class="faq-q-num">08</span>
+              <span class="faq-q-text font-formal">How are committee awards (Best Delegate, High Commendation) evaluated?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-8" role="region" aria-labelledby="faq-q-8">
+              <div class="faq-content">
+                <p>Dais officers assess delegates cumulatively throughout the entire conference day based on an official multi-metric scoring rubric:</p>
+                <ul>
+                  <li><strong>Foreign Policy Fidelity:</strong> Maintaining strict representation of national doctrine without straying into personal opinion.</li>
+                  <li><strong>Substantive Depth & Analysis:</strong> Citing verified international conventions, economic data, and legal precedents.</li>
+                  <li><strong>Oratory & Rebuttal:</strong> Persuasive speaking, logical cross-examination, and active engagement in caucuses.</li>
+                  <li><strong>Coalition Leadership & Lobbying:</strong> Guiding bloc consensus constructively rather than dominating or dictating.</li>
+                  <li><strong>Resolution Craftsmanship:</strong> Drafting actionable, operative clauses solving real problems.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 9 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-9" id="faq-q-9">
+              <span class="faq-q-num">09</span>
+              <span class="faq-q-text font-formal">What research materials, stationery, or equipment should delegates bring?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-9" role="region" aria-labelledby="faq-q-9">
+              <div class="faq-content">
+                <p>Delegates should arrive prepared with:</p>
+                <ul>
+                  <li>Printed or offline digital research notes, treaty summaries, and position papers.</li>
+                  <li>Formal writing notebook and pens for passing diplomatic chits and co-authoring clauses.</li>
+                  <li>Valid Student Identity Card.</li>
+                  <li>Official delegation placards will be provided at morning registration.</li>
+                  <li><em>IPC Photographers:</em> Approved DSLR or Mirrorless camera bodies, memory cards, and charging accessories.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 10 -->
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-ans-10" id="faq-q-10">
+              <span class="faq-q-num">10</span>
+              <span class="faq-q-text font-formal">What are the conference arrival, dismissal, and parent collection timings?</span>
+              <span class="faq-icon-wrapper" aria-hidden="true">
+                <svg class="faq-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="faq-panel" id="faq-ans-10" role="region" aria-labelledby="faq-q-10">
+              <div class="faq-content">
+                <p><strong>Date: Friday, November 13, 2026</strong></p>
+                <ul>
+                  <li><strong>08:45 AM:</strong> Delegate Arrival & Registration verification in the main foyer.</li>
+                  <li><strong>09:00 AM:</strong> Plenary Assembly & Opening Ceremony begins sharply.</li>
+                  <li><strong>16:30 – 17:30 PM:</strong> Valedictory Ceremony and presentation of awards.</li>
+                  <li><strong>17:30 PM:</strong> Official Conference Adjournment. Parents must collect their wards promptly at 17:30 PM from the Alwin International Public School campus gates.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+
+    </div>
+
+  </main>
+
+  <!-- ================= DEDICATED CHAMBER DAIS & BRIEF MODAL ================= -->
+  <div class="modal-veil" id="chamberModal" onclick="checkCloseModal(event, 'chamberModal')">
+    <div class="modal-card modal-card-large" role="dialog" aria-modal="true" aria-labelledby="chModalName" tabindex="-1">
+      <button class="close-btn" type="button" aria-label="Close chamber details" onclick="hideChamberModal()">&times;</button>
+      
+      <div class="chamber-modal-heading" style="display: flex; align-items: center; gap: 18px; margin-bottom: 2rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 1.5rem;">
+        <div>
+          <span style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; color: var(--gold-deep); font-weight: 700;" id="chModalBadge">CHAMBER DIRECTIVE</span>
+          <h2 class="font-formal" id="chModalName" style="color: #fff; font-size: 1.6rem;">Council Title</h2>
+        </div>
+      </div>
+
+      <div class="story-block" style="margin-bottom: 2.2rem;">
+        <h5>Committee Agenda &amp; Scope</h5>
+        <p id="chModalBrief" style="color: #cbd5e1; font-size: 0.95rem; line-height: 1.75; white-space: pre-line;"></p>
+      </div>
+
+      <h4 class="font-formal" style="color: var(--gold-bright); font-size: 1.1rem; letter-spacing: 1.5px; margin-bottom: 1.2rem; text-transform: uppercase;">
+        Executive Dais Board Members
+      </h4>
+      <div class="dais-members-split" id="chModalDaisContainer"></div>
+      <div class="comm-logo-frame modal-comm-frame modal-comm-emblem-after-dais" id="chModalLogoFrame">
+        <img id="chModalLogo" src="" alt="Committee emblem" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= COUNCIL DOSSIER MODAL ================= -->
+  <div class="modal-veil" id="detailModal" onclick="checkCloseModal(event, 'detailModal')">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName" tabindex="-1">
+      <button class="close-btn" type="button" aria-label="Close council details" onclick="hideModal()">&times;</button>
+      <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 1.5rem;">
+        <div class="comm-logo-frame modal-comm-frame">
+          <img id="modalLogo" src="" alt="Council Emblem" />
+        </div>
+        <div>
+          <span style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: var(--gold-deep); font-weight: 700;" id="modalCode">COUNCIL</span>
+          <h2 class="font-formal" id="modalName" style="color: #fff; font-size: 1.3rem;">Council Name</h2>
+        </div>
+      </div>
+      
+      <div style="margin-bottom: 1.5rem;">
+        <span class="agenda-heading" id="modalOverviewLabel">Scope</span>
+        <p id="modalDesc" style="color: #cbd5e1; font-size: 0.92rem; line-height: 1.6;"></p>
+      </div>
+
+      <div id="modalAgendaSection" style="margin-bottom: 1.5rem;">
+        <span class="agenda-heading" id="modalAgendaLabel">Agenda</span>
+        <p id="modalAgenda" style="color: var(--gold-bright); font-style: italic; font-size: 1rem;"></p>
+      </div>
+
+      <div style="margin-bottom: 2rem;">
+        <span class="agenda-heading">Executive Dais Officers</span>
+        <p id="modalEB" style="color: #e2e8f0; font-size: 0.95rem; line-height: 1.6;"></p>
+      </div>
+
+      <button class="btn-gold" style="width: 100%;" onclick="downloadBgGuide()">
+        Download Background Guide
+      </button>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="reveal-on-scroll">
+    <div style="display: flex; justify-content: center; align-items: center; gap: 14px; margin-bottom: 1.2rem;">
+      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" style="height: 38px; object-fit: contain;" alt="AIPS MUN Emblem" />
+    </div>
+    <div class="font-formal" style="font-weight: 700; color: #fff; letter-spacing: 2px; margin-bottom: 0.4rem;">
+      ALWIN INTERNATIONAL PUBLIC SCHOOL · MODEL UNITED NATIONS 2026
+    </div>
+    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.8rem;">
+      Padappai, Chennai, Tamil Nadu • Intra-School Parliamentary Simulation
+    </p>
+    <p style="color: #334155; font-size: 0.72rem;">
+      © 2026 Secretariat of AIPS MUN. All rights reserved.
+    </p>
+    <nav class="footer-nav" aria-label="Footer navigation">
+      <a href="#home">Home</a>
+      <a href="#conference-intro">Conference</a>
+      <a href="#committees">Committees</a>
+      <a href="#secretariat">Secretariat</a>
+      <a href="#timeline">Schedule</a>
+      <a href="#faqs">FAQs</a>
+      <a href="#register">Registration</a>
+    </nav>
+    <div class="footer-credit">
+      <span class="developer-highlight">DEV BY - SARAVANAN</span>
+      <a href="https://q4xy7.vercel.app">CLICK HERE</a>
+    </div>
+  </footer>
+
+  <!-- SCRIPT ENGINE -->
+  <script>
+    /* ==============================================================================
+       GOOGLE FORMS REGISTRATION CONFIGURATION
+       ============================================================================== */
+    // Paste the official public Google Forms responder URL (/viewform) here when provided; never use an /edit URL.
+    const GOOGLE_FORM_REGISTRATION_URL = "https://forms.gle/GXx6Naf9dMiwUrvs7";
+
+    const registrationLinks = [...document.querySelectorAll("[data-registration-link]")];
+    if (GOOGLE_FORM_REGISTRATION_URL.trim()) {
+      registrationLinks.forEach(link => {
+        link.href = GOOGLE_FORM_REGISTRATION_URL.trim();
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.removeAttribute("aria-disabled");
+      });
+    } else {
+      registrationLinks.forEach(link => {
+        link.classList.add("registration-link-unconfigured");
+        link.title = "The official Google Forms registration URL has not been configured.";
+      });
+    }
+
+    /* ==============================================================================
+       FIREBASE CONFIGURATION (BACKGROUND-GUIDE SETTINGS)
+       ============================================================================== */
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const firebaseConfigured = Object.values(firebaseConfig).every(value =>
+      typeof value === "string" && value.length > 0 && !value.includes("YOUR_")
+    );
+    let db = null;
+    if (firebaseConfigured) {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+    }
+
+    let globalBgGuideUrl = null;
+
+    async function loadBackgroundGuideSettings() {
+      if (!db) return;
+      try {
+        const settingsDoc = await db.collection("config").doc("settings").get();
+        if (settingsDoc.exists) globalBgGuideUrl = settingsDoc.data().bgGuideUrl;
+      } catch (err) {
+        console.error("Error loading background guide settings: ", err);
+      }
+    }
+
+    function downloadBgGuide() {
+      if(globalBgGuideUrl) {
+        window.open(globalBgGuideUrl, "_blank", "noopener,noreferrer");
+      } else {
+        alert(firebaseConfigured
+          ? "The Background Guide dossier is currently undergoing Secretariat audit."
+          : "Background Guide access is unavailable because its Firebase settings have not been configured.");
+      }
+    }
+
+    if (firebaseConfigured) window.addEventListener("DOMContentLoaded", () => {
+      window.setTimeout(loadBackgroundGuideSettings, 1000);
+    });
+
+    /* ==============================================================================
+       UI & STATIC DATA SCRIPTING
+       ============================================================================== */
+    const committeeMembers = [
+      { committee: "ECOSOC", name: "Lakshmi Praba", role: "Chairperson", imageSrc: "public/assets/lakshmi-praba.jpeg" },
+      { committee: "ECOSOC", name: "Raheesh", role: "Co-Chairperson", imageSrc: "public/assets/raheesh.png" },
+      { committee: "UNSC", name: "Mithun", role: "Co-Chairperson", imageSrc: null },
+      { committee: "UNSC", name: "Vishveshwaran", role: "Chairperson", imageSrc: "public/assets/vishveshwaran.jpeg" },
+      { committee: "UNSC", name: "Jovita", role: "Vice Chairperson", imageSrc: "public/assets/jovita.jpeg" },
+      { committee: "CCC", name: "Siddharth", role: "Chairperson", imageSrc: "public/assets/siddharth.jpeg" },
+      { committee: "CCC", name: "Lakshya", role: "Co-Chairperson", imageSrc: "public/assets/lakshya.jpeg" },
+      { committee: "IPC", name: "Shriram", role: "Head of Press", imageSrc: "public/assets/shriram.jpeg" },
+      { committee: "IPC", name: "Adarsh Menon", role: "Head of IPJ", imageSrc: "public/assets/adarsh-menon.jpeg" },
+      { committee: "IPC", name: "Hafsah", role: "Head of IPP", imageSrc: "public/assets/hafsah.jpeg" }
+    ];
+    const committeePhotoCache = new Map();
+    committeeMembers.forEach(member => {
+      if (!member.imageSrc) return;
+      const image = new Image();
+      image.decoding = "async";
+      image.fetchPriority = "high";
+      image.src = member.imageSrc;
+      committeePhotoCache.set(member.imageSrc, image);
+    });
+
+    const chambersData = {
+      ECOSOC: {
+        code: "ECOSOC",
+        title: "Economic and Social Council",
+        logo: "image-removebg-preview (5).png",
+        agendaLabel: "Agenda",
+        agenda: "Bridging the Global Digital Divide: Ensuring Equitable Access to Technology, Information, and Economic Opportunities",
+        brief: "Tackle compute monopolies, deployment of Modular Digital Public Infrastructure (DPI), data sovereignty, and non-debt financing frameworks.",
+        members: committeeMembers.filter(member => member.committee === "ECOSOC")
+      },
+      UNSC: {
+        code: "UNSC",
+        title: "United Nations Security Council",
+        logo: "image-removebg-preview (6).png",
+        agendaLabel: "Agenda",
+        agenda: "The Iranian Nuclear Question: Balancing Non-Proliferation, Sovereign Safeguards, and Regional Security",
+        brief: "Address uranium enrichment levels, IAEA verification protocols, Resolution 2231 snapback disputes, and multilateral consensus under Chapter VII powers.",
+        members: committeeMembers.filter(member => member.committee === "UNSC")
+      },
+      CCC: {
+        code: "CCC",
+        title: "Continuous Crisis Committee",
+        logo: "image-removebg-preview (7).png",
+        agendaLabel: "Crisis Scenario",
+        agenda: "Super El Niño: Ecological Catastrophe, Crop Failures, and Transboundary Resource Wars",
+        brief: "A fast-paced executive war cabinet responding to real-time intelligence injections, militarized resource flashpoints, and portfolio backroom directives.",
+        members: committeeMembers.filter(member => member.committee === "CCC")
+      },
+      IPC: {
+        code: "IPC",
+        title: "International Press Corps",
+        logo: "image-removebg-preview (9).png",
+        agendaLabel: "Operational Tracks",
+        agenda: "Operational Tracks",
+        brief: "Investigative Print Journalism (IPJ): Real-time bulletins, committee exposés, and rigorous press conferences under tight deadlines.\n\nInternational Press Photography (IPP): Candid visual storytelling using professional DSLR/Mirrorless cameras to capture the essence of diplomacy.",
+        members: committeeMembers.filter(member => member.committee === "IPC")
+      }
+    };
+
+    const navLinks = [...document.querySelectorAll('.nav-menu a[href^="#"]')];
+    function updateActiveNavigation() {
+      const marker = window.innerHeight * 0.34;
+      let currentLink = navLinks[0];
+      navLinks.forEach(link => {
+        const target = document.querySelector(link.hash);
+        if (target && target.getBoundingClientRect().top <= marker) currentLink = link;
+      });
+      navLinks.forEach(link => {
+        const isCurrent = link === currentLink;
+        link.classList.toggle('active', isCurrent);
+        if (isCurrent) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    let navigationFrame = 0;
+    window.addEventListener('scroll', () => {
+      if (navigationFrame) return;
+      navigationFrame = window.requestAnimationFrame(() => {
+        navigationFrame = 0;
+        updateActiveNavigation();
+      });
+    }, { passive: true });
+    // Anchor scrolling is handled once by effects.js to avoid competing smooth-scroll engines.
+    window.addEventListener("popstate", () => {
+      const target = document.getElementById(window.location.hash.slice(1));
+      if (target) target.scrollIntoView({ behavior: "auto", block: "start" });
+      updateActiveNavigation();
+    });
+    updateActiveNavigation();
+
+    const revealSections = document.querySelectorAll("#conference-intro, #secretary-message, #objectives, #committees, #secretariat, #chairpersons, #timeline, #register");
+    if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const revealObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-visible");
+          revealObserver.unobserve(entry.target);
+        });
+      }, { threshold: 0.08 });
+      revealSections.forEach(section => {
+        section.classList.add("reveal-section");
+        revealObserver.observe(section);
+      });
+    }
+
+    const boardSection = document.getElementById("chairpersons");
+    if (boardSection && "IntersectionObserver" in window) {
+      const boardEffectsObserver = new IntersectionObserver(([entry]) => {
+        document.body.classList.toggle("committee-area-active", entry.isIntersecting);
+      }, { threshold: 0.01 });
+      boardEffectsObserver.observe(boardSection);
+    }
+
+    let lockedModalScrollY = 0;
+
+    function syncModalScrollLock() {
+      const modalIsOpen = document.querySelector(".modal-veil.open");
+      if (modalIsOpen && !document.body.classList.contains("modal-open")) {
+        lockedModalScrollY = window.scrollY;
+        document.body.style.top = `-${lockedModalScrollY}px`;
+        document.body.classList.add("modal-open");
+        return;
+      }
+      if (!modalIsOpen && document.body.classList.contains("modal-open")) {
+        document.body.classList.remove("modal-open");
+        document.body.style.removeProperty("top");
+        window.scrollTo(0, lockedModalScrollY);
+      }
+    }
+
+    function closeModalById(id) {
+      document.getElementById(id).classList.remove("open");
+      syncModalScrollLock();
+    }
+
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      const modal = document.querySelector(".modal-veil.open");
+      if (modal) closeModalById(modal.id);
+    });
+
+    function openChamberModal(councilCode) {
+      const data = chambersData[councilCode];
+      if (!data) return;
+      document.getElementById('chModalName').innerText = data.title;
+      document.getElementById('chModalBadge').innerText = data.code + " • CHAMBER DIRECTIVE";
+      const agendaHeading = data.agendaLabel === "Operational Tracks" ? "" : `${data.agendaLabel}: `;
+      document.getElementById('chModalBrief').innerText = `${agendaHeading}${data.agenda}\n\nScope: ${data.brief}`;
+      document.getElementById('chModalLogo').src = data.logo;
+      document.getElementById('chModalLogo').alt = `${data.title} emblem`;
+      document.getElementById('chModalLogoFrame').setAttribute('data-council', data.code);
+
+      const container = document.getElementById('chModalDaisContainer');
+      container.innerHTML = '';
+      data.members.forEach(member => {
+        const card = document.createElement('article');
+        card.className = 'dais-person';
+        const photoFrame = document.createElement('div');
+        photoFrame.className = 'dais-photo-frame';
+        const photo = document.createElement('img');
+        photo.className = 'dais-member-photo';
+        photo.alt = `${member.name} profile photo`;
+        photo.loading = 'eager';
+        photo.decoding = 'async';
+        photo.fetchPriority = 'high';
+        const initials = document.createElement('span');
+        initials.className = 'dais-avatar-placeholder';
+        initials.textContent = member.name.split(/\s+/).map(part => part[0]).join('').toUpperCase();
+        photo.hidden = true;
+        initials.hidden = false;
+        photo.addEventListener('load', () => {
+          photo.hidden = false;
+          initials.hidden = true;
+        });
+        photo.addEventListener('error', () => {
+          photo.hidden = true;
+          initials.hidden = false;
+        });
+        if (member.imageSrc) photo.src = member.imageSrc;
+        photoFrame.append(photo, initials);
+        const role = document.createElement('span');
+        role.className = 'card-role';
+        role.textContent = member.role;
+        const name = document.createElement('h3');
+        name.className = 'card-name font-formal';
+        name.textContent = member.name;
+        card.append(photoFrame, role, name);
+        container.appendChild(card);
+      });
+      document.getElementById('chamberModal').classList.add('open');
+      syncModalScrollLock();
+      document.querySelector("#chamberModal .modal-card").focus({ preventScroll: true });
+    }
+
+    function hideChamberModal() { closeModalById('chamberModal'); }
+
+    function openCouncilModal(councilCode) {
+      const data = chambersData[councilCode];
+      if (!data) return;
+      document.getElementById('modalCode').innerText = data.code;
+      document.getElementById('modalName').innerText = data.title;
+      document.getElementById('modalEB').innerText = data.members.map(member => `${member.role}: ${member.name}`).join('\n');
+      document.getElementById('modalAgenda').innerText = data.agenda;
+      document.getElementById('modalDesc').innerText = data.brief;
+      document.getElementById('modalOverviewLabel').innerText = councilCode === "IPC" ? "Operational Tracks" : "Scope";
+      document.getElementById('modalAgendaLabel').innerText = data.agendaLabel;
+      document.getElementById('modalAgendaSection').hidden = councilCode === "IPC";
+      document.getElementById('modalLogo').src = data.logo;
+      const f = document.querySelector('#detailModal .modal-comm-frame');
+      if (f) f.setAttribute('data-council', data.code);
+      document.getElementById('detailModal').classList.add('open');
+      syncModalScrollLock();
+      document.querySelector("#detailModal .modal-card").focus({ preventScroll: true });
+    }
+
+    function hideModal() { closeModalById('detailModal'); }
+
+    function checkCloseModal(e, id) { if (e.target.id === id) closeModalById(id); }
+
+    /* ==============================================================================
+       HERO COUNTDOWN TIMER ENGINE (13 NOVEMBER 2026, 09:00 IST)
+       ============================================================================== */
+    const conferenceTargetTime = new Date("2026-11-13T09:00:00+05:30").getTime();
+    const conferenceClosingTime = new Date("2026-11-13T17:30:00+05:30").getTime();
+
+    function updateHeroCountdown() {
+      const now = Date.now();
+      const elDays = document.getElementById('cd-days');
+      const elHours = document.getElementById('cd-hours');
+      const elMins = document.getElementById('cd-mins');
+      const elSecs = document.getElementById('cd-secs');
+      const elStatus = document.getElementById('heroCountdownStatus');
+
+      if (now >= conferenceClosingTime) {
+        if (elDays) elDays.textContent = "00";
+        if (elHours) elHours.textContent = "00";
+        if (elMins) elMins.textContent = "00";
+        if (elSecs) elSecs.textContent = "00";
+        if (elStatus) elStatus.textContent = "AIPS MUN 2026 has concluded.";
+        return;
+      }
+
+      if (now >= conferenceTargetTime) {
+        if (elDays) elDays.textContent = "00";
+        if (elHours) elHours.textContent = "00";
+        if (elMins) elMins.textContent = "00";
+        if (elSecs) elSecs.textContent = "00";
+        if (elStatus) elStatus.textContent = "The conference is now in session!";
+        return;
+      }
+
+      const diff = Math.max(0, conferenceTargetTime - now);
+      const days = Math.floor(diff / 86400000);
+      const hours = Math.floor((diff % 86400000) / 3600000);
+      const minutes = Math.floor((diff % 3600000) / 60000);
+      const seconds = Math.floor((diff % 60000) / 1000);
+
+      const pad = n => String(n).padStart(2, "0");
+
+      if (elDays) elDays.textContent = pad(days);
+      if (elHours) elHours.textContent = pad(hours);
+      if (elMins) elMins.textContent = pad(minutes);
+      if (elSecs) elSecs.textContent = pad(seconds);
+      if (elStatus) elStatus.textContent = "";
+    }
+
+    setInterval(updateHeroCountdown, 1000);
+    updateHeroCountdown();
+
+  </script>
+  <script>
+    (function () {
+      const start = new Date("2026-11-13T09:00:00+05:30").getTime();
+      const end = new Date("2026-11-13T17:30:00+05:30").getTime();
+      const box = document.getElementById("timelineCountdown");
+      const statusEl = document.getElementById("timelineCountdownStatus");
+      const heading = document.getElementById("timeline-countdown-heading");
+      if (!box) return;
+      const pad = (n) => String(n).padStart(2, "0");
+      const timer = setInterval(tick, 1000);
+      function tick() {
+        const now = Date.now();
+        if (now >= start) {
+          box.hidden = true;
+          heading.textContent = "Conference status";
+          statusEl.textContent = now >= end ? "The conference has concluded." : "The conference is now in session.";
+          if (now >= end) clearInterval(timer);
+          return;
+        }
+        const r = start - now;
+        document.getElementById("timelineDays").textContent = pad(Math.floor(r / 86400000));
+        document.getElementById("timelineHours").textContent = pad(Math.floor((r % 86400000) / 3600000));
+        document.getElementById("timelineMinutes").textContent = pad(Math.floor((r % 3600000) / 60000));
+        document.getElementById("timelineSeconds").textContent = pad(Math.floor((r % 60000) / 1000));
+        statusEl.textContent = "";
+      }
+      tick();
+    })();
+  </script>
+  <script src="lenis.min.js"></script>
+  <script src="fluid-background.js"></script>
+  <script src="leadership-dossiers.js"></script>
+  <script src="effects.js"></script>
+</body>
+</html>
