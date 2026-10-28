@@ -110,11 +110,11 @@ nav.navbar {
   width: 100% !important;
   height: 54px !important;
   z-index: 1100 !important;
-  background: rgba(4, 8, 20, 0.9) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 4px 28px rgba(0, 0, 0, 0.75) !important;
-  backdrop-filter: blur(20px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  background: rgba(4, 8, 20, 0.62) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: blur(24px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(135%) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
