@@ -18,22 +18,6 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="atelier.css" />
   <style>
-    .footer-credit {
-      display: flex;
-      width: fit-content;
-      max-width: 100%;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      gap: 0.9rem 1.2rem;
-      margin: 1.5rem auto 0;
-      padding: 1rem 1.25rem;
-      border: none;
-      border-radius: 12px;
-      background: #100e12;
-      box-shadow: none;
-    }
-
     .footer-school-title {
       margin-bottom: 0.4rem;
       color: #fff1c6;
@@ -60,55 +44,146 @@
       filter: drop-shadow(0 0 8px rgba(242, 217, 139, 0.35));
     }
 
-    .footer-credit .developer-highlight {
-      color: #ffe8a3;
-      font-size: clamp(0.9rem, 2.5vw, 1.08rem);
-      font-weight: 900;
-      letter-spacing: 0.09em;
-      line-height: 1.5;
-      text-shadow: 0 0 8px rgba(255, 232, 163, 0.65), 0 0 16px rgba(212, 175, 55, 0.4);
+    .site-footer {
+      padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 5vw, 4.5rem) 1.5rem;
+      text-align: left;
     }
 
-    .footer-credit .developer-highlight strong {
-      color: #fff4d1;
-      font-weight: 900;
+    .footer-layout {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.15fr) repeat(2, minmax(150px, 0.8fr)) minmax(230px, 1fr);
+      gap: clamp(1.75rem, 4vw, 4rem);
+      max-width: 1440px;
+      margin: 0 auto;
+      align-items: start;
     }
 
-    .footer-credit .developer-class {
-      margin-left: 0.2rem;
-      color: #ffe8a3;
-      font-size: 0.78em;
+    .footer-brand .footer-school-emblem {
+      justify-content: flex-start;
+      margin: 0 0 1rem;
+    }
+
+    .footer-school-title {
+      font-size: clamp(1rem, 1.5vw, 1.2rem);
+    }
+
+    .footer-brand-copy {
+      margin: 0.5rem 0 0;
+      color: #b8c2d0;
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+
+    .footer-column-title {
+      margin: 0 0 1rem;
+      color: #a99eb4;
+      font-size: 0.8rem;
       font-weight: 800;
-      letter-spacing: 0.08em;
-      vertical-align: 0.08em;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
     }
 
-    .footer-credit a {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 42px;
-      padding: 0.65rem 1rem;
-      border: 1px solid rgba(255, 232, 163, 0.8);
-      border-radius: 7px;
-      background: #f2d98b;
-      color: #17120a;
-      font-size: 0.75rem;
-      font-weight: 900;
-      letter-spacing: 0.1em;
-      text-decoration: none;
-      transition: background-color 180ms ease, transform 180ms ease;
+    .site-footer .footer-nav {
+      display: grid;
+      justify-content: start;
+      justify-items: start;
+      gap: 0.7rem;
+      margin: 0;
     }
 
-    .footer-credit a:hover {
-      background: #ffe8a3;
-      color: #17120a;
-      transform: translateY(-2px);
+    .site-footer .footer-nav a,
+    .footer-contact-link,
+    .footer-portfolio-link,
+    .footer-map-link {
+      color: #e4d9c1;
+      font-size: 0.92rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      line-height: 1.5;
+      text-decoration: underline;
+      text-decoration-color: rgba(228, 217, 193, 0.36);
+      text-underline-offset: 0.2em;
+      text-transform: none;
+      transition: color 160ms ease, text-decoration-color 160ms ease;
     }
 
-    .footer-credit a:focus-visible {
-      outline: 2px solid #fff4d1;
-      outline-offset: 4px;
+    .site-footer .footer-nav a:hover,
+    .footer-contact-link:hover,
+    .footer-portfolio-link:hover,
+    .footer-map-link:hover {
+      color: #ffe8a3;
+      text-decoration-color: currentColor;
+    }
+
+    .footer-ops-name {
+      margin: 0 0 0.75rem;
+      color: #f5efff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .footer-ops-class {
+      margin-left: 0.25rem;
+      color: #c9bbd8;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .footer-ops-group + .footer-ops-group {
+      margin-top: 1.75rem;
+    }
+
+    .footer-portfolio-link {
+      display: inline-block;
+      font-weight: 700;
+    }
+
+    .footer-map-frame {
+      width: 100%;
+      height: 180px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      background: #111827;
+    }
+
+    .footer-map-frame iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .footer-map-link {
+      display: inline-block;
+      margin-top: 0.75rem;
+    }
+
+    .footer-bottom {
+      max-width: 1440px;
+      margin: 2.5rem auto 0;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      color: #9ca3af;
+      font-size: 0.78rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1050px) {
+      .footer-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .footer-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .footer-map-frame {
+        height: 220px;
+      }
     }
   </style>
 
@@ -1063,32 +1138,55 @@
   </div>
 
   <!-- FOOTER -->
-  <footer class="reveal-on-scroll">
-    <div class="footer-school-emblem">
-      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Emblem" />
+  <footer class="reveal-on-scroll site-footer">
+    <div class="footer-layout">
+      <section class="footer-brand" aria-label="AIPS Model United Nations">
+        <div class="footer-school-emblem">
+          <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Emblem" />
+        </div>
+        <div class="font-formal footer-school-title">ALWIN INTERNATIONAL PUBLIC SCHOOL</div>
+        <p class="footer-brand-copy">MODEL UNITED NATIONS 2026<br />Padappai, Chennai, Tamil Nadu</p>
+      </section>
+
+      <section class="footer-column" aria-labelledby="footer-conference-links">
+        <h2 class="footer-column-title" id="footer-conference-links">Conference Links</h2>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="#home">Home</a>
+          <a href="#conference-intro">Conference</a>
+          <a href="#committees">Committees</a>
+          <a href="#secretariat">Secretariat</a>
+          <a href="#timeline">Schedule</a>
+          <a href="#faqs">FAQs</a>
+          <a href="#register">Registration</a>
+        </nav>
+      </section>
+
+      <section class="footer-column" aria-labelledby="footer-web-ops">
+        <div class="footer-ops-group">
+          <h2 class="footer-column-title" id="footer-web-ops">Web Ops</h2>
+          <p class="footer-ops-name">SARAVANAN <span class="footer-ops-class">11-D</span></p>
+          <a class="footer-portfolio-link" href="https://q4xy7.vercel.app" target="_blank" rel="noopener noreferrer">View portfolio</a>
+        </div>
+        <div class="footer-ops-group">
+          <h2 class="footer-column-title">Web Ops Contact</h2>
+          <a class="footer-contact-link" href="tel:+919840857390">+91 9840857390</a>
+        </div>
+      </section>
+
+      <section class="footer-column footer-location" aria-labelledby="footer-location-title">
+        <h2 class="footer-column-title" id="footer-location-title">Location</h2>
+        <div class="footer-map-frame">
+          <iframe
+            src="https://maps.google.com/maps?q=12.8890997,80.0344552&z=15&output=embed"
+            title="Map showing Alwin International Public School in Padappai"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+          ></iframe>
+        </div>
+        <a class="footer-map-link" href="https://maps.app.goo.gl/WTxqDR63eH8KjtoL9" target="_blank" rel="noopener noreferrer">Open location in Google Maps</a>
+      </section>
     </div>
-    <div class="font-formal footer-school-title">
-      ALWIN INTERNATIONAL PUBLIC SCHOOL · MODEL UNITED NATIONS 2026
-    </div>
-    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.8rem;">
-      Padappai, Chennai, Tamil Nadu • Intra-School Parliamentary Simulation
-    </p>
-    <p style="color: #334155; font-size: 0.72rem;">
-      © 2026 Secretariat of AIPS MUN. All rights reserved.
-    </p>
-    <nav class="footer-nav" aria-label="Footer navigation">
-      <a href="#home">Home</a>
-      <a href="#conference-intro">Conference</a>
-      <a href="#committees">Committees</a>
-      <a href="#secretariat">Secretariat</a>
-      <a href="#timeline">Schedule</a>
-      <a href="#faqs">FAQs</a>
-      <a href="#register">Registration</a>
-    </nav>
-    <div class="footer-credit">
-      <span class="developer-highlight">DEVELOPED BY <strong>SARAVANAN</strong> <span class="developer-class">11-D</span></span>
-      <a href="https://q4xy7.vercel.app" target="_blank" rel="noopener noreferrer">VIEW PORTFOLIO</a>
-    </div>
+    <div class="footer-bottom">© 2026 Secretariat of AIPS MUN. All rights reserved.</div>
   </footer>
 
   <!-- SCRIPT ENGINE -->
