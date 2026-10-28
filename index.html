@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AIPS MUN 2026 | Model United Nations</title>
+  <link rel="icon" type="image/png" href="aips-school-crest-favicon.png?v=4" />
 
   <!-- Google Fonts: Playfair Display for headings and Inter for body and interface text -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,10 +18,102 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="atelier.css" />
   <style>
-    .footer-credit .developer-highlight {
-      color: #f2d98b;
+    .footer-credit {
+      display: flex;
+      width: fit-content;
+      max-width: 100%;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.9rem 1.2rem;
+      margin: 1.5rem auto 0;
+      padding: 1rem 1.25rem;
+      border: 1px solid rgba(242, 217, 139, 0.65);
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(242, 217, 139, 0.14), rgba(212, 175, 55, 0.04));
+      box-shadow: 0 0 28px rgba(212, 175, 55, 0.16), inset 0 0 20px rgba(242, 217, 139, 0.04);
+    }
+
+    .footer-school-title {
+      margin-bottom: 0.4rem;
+      color: #fff1c6;
+      font-size: clamp(0.9rem, 2vw, 1.15rem);
       font-weight: 800;
-      text-shadow: 0 0 8px rgba(242, 217, 139, 0.45), 0 0 18px rgba(212, 175, 55, 0.25);
+      letter-spacing: 0.08em;
+      line-height: 1.5;
+      text-shadow: 0 0 8px rgba(255, 225, 148, 0.48), 0 0 20px rgba(212, 175, 55, 0.28);
+      text-wrap: balance;
+    }
+
+    .footer-school-emblem {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 1rem;
+    }
+
+    .footer-school-emblem img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 8px rgba(242, 217, 139, 0.35));
+    }
+
+    .footer-credit .developer-highlight {
+      color: #ffe8a3;
+      font-size: clamp(0.9rem, 2.5vw, 1.08rem);
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      line-height: 1.5;
+      text-shadow: 0 0 10px rgba(242, 217, 139, 0.5), 0 0 22px rgba(212, 175, 55, 0.3);
+    }
+
+    .footer-credit .developer-highlight strong {
+      color: #fff4d1;
+      font-weight: 900;
+    }
+
+    .footer-credit .developer-class {
+      display: inline-block;
+      margin-left: 0.2rem;
+      padding: 0.15rem 0.45rem;
+      border: 1px solid rgba(242, 217, 139, 0.4);
+      border-radius: 5px;
+      color: #ffe8a3;
+      font-size: 0.78em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      vertical-align: 0.08em;
+    }
+
+    .footer-credit a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 0.65rem 1rem;
+      border: 1px solid rgba(255, 232, 163, 0.8);
+      border-radius: 7px;
+      background: #f2d98b;
+      color: #17120a;
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-decoration: none;
+      transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+    }
+
+    .footer-credit a:hover {
+      background: #ffe8a3;
+      box-shadow: 0 0 18px rgba(242, 217, 139, 0.35);
+      color: #17120a;
+      transform: translateY(-2px);
+    }
+
+    .footer-credit a:focus-visible {
+      outline: 2px solid #fff4d1;
+      outline-offset: 4px;
     }
   </style>
 
@@ -976,10 +1069,10 @@
 
   <!-- FOOTER -->
   <footer class="reveal-on-scroll">
-    <div style="display: flex; justify-content: center; align-items: center; gap: 14px; margin-bottom: 1.2rem;">
-      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" style="height: 38px; object-fit: contain;" alt="AIPS MUN Emblem" />
+    <div class="footer-school-emblem">
+      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Emblem" />
     </div>
-    <div class="font-formal" style="font-weight: 700; color: #fff; letter-spacing: 2px; margin-bottom: 0.4rem;">
+    <div class="font-formal footer-school-title">
       ALWIN INTERNATIONAL PUBLIC SCHOOL · MODEL UNITED NATIONS 2026
     </div>
     <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.8rem;">
@@ -998,8 +1091,8 @@
       <a href="#register">Registration</a>
     </nav>
     <div class="footer-credit">
-      <span class="developer-highlight">DEVELOPED BY - SARAVANAN  [11-D]</span>
-      <a href="https://q4xy7.vercel.app">CLICK HERE (Portfolio !)</a>
+      <span class="developer-highlight">DEVELOPED BY <strong>SARAVANAN</strong> <span class="developer-class">11-D</span></span>
+      <a href="https://q4xy7.vercel.app" target="_blank" rel="noopener noreferrer">VIEW PORTFOLIO</a>
     </div>
   </footer>
 
