@@ -1,6 +1,7 @@
 (() => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const mobileNavigation = window.matchMedia("(max-width: 680px)");
+  const compactNavigation = window.matchMedia("(max-width: 1100px)");
   const cursorDot = document.querySelector(".cursor-dot");
 
   if (cursorDot && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
@@ -167,6 +168,15 @@
     requestAnimationFrame(raf);
   }
 
+  const modalScrollObserver = new MutationObserver(() => {
+    const modalIsOpen = document.querySelector(".modal-veil.open, dialog[open]");
+    if (modalIsOpen) lenisInstance?.stop();
+    else lenisInstance?.start();
+  });
+  document.querySelectorAll(".modal-veil, dialog").forEach(modal => {
+    modalScrollObserver.observe(modal, { attributes: true, attributeFilter: ["class", "open"] });
+  });
+
   /* ==============================================================================
      4. PARALLAX SCROLL (HERO TO NEXT SECTION)
      "i need parallax scroll for the hero page to next page of hero page add a smooth scrool transition"
@@ -175,6 +185,17 @@
   const heroContent = document.querySelector(".hero-pixel-wrap");
   const aipsWatermark = document.getElementById("aipsWatermark");
   const confIntroSection = document.getElementById("conference-intro");
+  const sectionParallaxLayers = [...document.querySelectorAll(
+    ".letter-photo-emblem img, .leadership-card-photo"
+  )];
+  const visibleParallaxLayers = new Set();
+  let parallaxFrame = 0;
+
+  function updateScrollProgress(scrollY = window.scrollY) {
+    const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = scrollableHeight > 0 ? Math.min(1, Math.max(0, scrollY / scrollableHeight)) : 0;
+    document.documentElement.style.setProperty("--scroll-progress", progress.toFixed(4));
+  }
 
   function handleParallax(scrollY) {
     if (reducedMotion.matches) return;
@@ -210,10 +231,42 @@
   }
 
   if (lenisInstance) {
-    lenisInstance.on("scroll", ({ scroll }) => handleParallax(scroll));
+    lenisInstance.on("scroll", ({ scroll }) => {
+      updateScrollProgress(scroll);
+      handleParallax(scroll);
+      scheduleSectionParallax();
+    });
   } else {
-    window.addEventListener("scroll", () => handleParallax(window.scrollY), { passive: true });
+    window.addEventListener("scroll", () => {
+      updateScrollProgress(window.scrollY);
+      handleParallax(window.scrollY);
+      scheduleSectionParallax();
+    }, { passive: true });
   }
+
+  updateScrollProgress();
+  window.addEventListener("resize", () => updateScrollProgress(), { passive: true });
+
+  function updateSectionParallax() {
+    parallaxFrame = 0;
+    if (reducedMotion.matches || mobileNavigation.matches) {
+      visibleParallaxLayers.forEach(layer => layer.style.removeProperty("--scroll-parallax-y"));
+      return;
+    }
+
+    visibleParallaxLayers.forEach(layer => {
+      const bounds = layer.getBoundingClientRect();
+      const distanceFromCenter = bounds.top + bounds.height / 2 - window.innerHeight / 2;
+      const offset = Math.max(-14, Math.min(14, distanceFromCenter * -0.035));
+      layer.style.setProperty("--scroll-parallax-y", `${offset.toFixed(1)}px`);
+    });
+  }
+
+  function scheduleSectionParallax() {
+    if (!parallaxFrame) parallaxFrame = window.requestAnimationFrame(updateSectionParallax);
+  }
+
+  window.addEventListener("resize", scheduleSectionParallax, { passive: true });
 
   // Smooth scroll click handler for all anchor links
   document.querySelectorAll('a[href^="#"]').forEach(link => {
@@ -224,7 +277,8 @@
       if (targetElement) {
         event.preventDefault();
         if (lenisInstance) {
-          lenisInstance.scrollTo(targetElement, { offset: -62 });
+          const headerOffset = document.querySelector(".site-header")?.getBoundingClientRect().height ?? 0;
+          lenisInstance.scrollTo(targetElement, { offset: -(headerOffset + 8) });
         } else {
           targetElement.scrollIntoView({
             behavior: reducedMotion.matches ? "auto" : "smooth",
@@ -274,27 +328,29 @@
   let menuOpen = false;
 
   function setMenuOpen(open) {
-    if (!menuButton || !menu || !mobileNavigation.matches) open = false;
+    if (!menuButton || !menu || !compactNavigation.matches) open = false;
     menuOpen = open;
     document.body.classList.toggle("menu-open", open);
     menuButton?.setAttribute("aria-expanded", String(open));
     menuButton?.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-    menu?.setAttribute("aria-hidden", String(!open && mobileNavigation.matches));
+    menu?.setAttribute("aria-hidden", String(!open && compactNavigation.matches));
   }
 
   if (menuButton && menu) {
     menuButton.addEventListener("click", () => setMenuOpen(!menuOpen));
     menu.addEventListener("click", event => {
-      if (mobileNavigation.matches && event.target instanceof Element && event.target.closest("a")) {
+      if (compactNavigation.matches && event.target instanceof Element && event.target.closest("a")) {
         setMenuOpen(false);
       }
     });
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && menuOpen) {
         setMenuOpen(false);
+        menuButton.focus();
       }
     });
-    mobileNavigation.addEventListener("change", () => setMenuOpen(false));
+    compactNavigation.addEventListener("change", () => setMenuOpen(false));
+    setMenuOpen(false);
   }
 
   /* ==============================================================================
@@ -308,12 +364,35 @@
     }, { passive: true });
   });
 
+  const sectionTargets = [
+    ...document.querySelectorAll(
+      ".post-hero-content > section:not(#home), .post-hero-content > .page-section"
+    )
+  ];
+
   if ("IntersectionObserver" in window && !reducedMotion.matches) {
+    document.documentElement.classList.add("scroll-motion-init");
+    const sectionTargetSet = new Set(sectionTargets);
+    sectionTargets.forEach(section => {
+      section.classList.add(section.id === "conference-intro" ? "reveal-section" : "section-reveal");
+    });
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
+        if (sectionParallaxLayers.includes(entry.target)) {
+          if (entry.isIntersecting) visibleParallaxLayers.add(entry.target);
+          else {
+            visibleParallaxLayers.delete(entry.target);
+            entry.target.style.removeProperty("--scroll-parallax-y");
+          }
+          scheduleSectionParallax();
+          return;
+        }
+
         if (entry.isIntersecting) {
           entry.target.classList.add("is-visible");
+          if (sectionTargetSet.has(entry.target)) observer.unobserve(entry.target);
         } else {
+          if (sectionTargetSet.has(entry.target)) return;
           const rect = entry.boundingClientRect;
           if (rect.bottom < 0 || rect.top > (window.innerHeight || document.documentElement.clientHeight)) {
             entry.target.classList.remove("is-visible");
@@ -325,12 +404,22 @@
       rootMargin: "0px 0px -40px 0px"
     });
 
+    sectionTargets.forEach(element => observer.observe(element));
     document.querySelectorAll(".reveal-on-scroll").forEach(element => {
       if (element.closest("#home, .hero-section")) return;
+      if (sectionTargetSet.has(element)) return;
       element.classList.add("reveal-section");
       observer.observe(element);
     });
+    sectionParallaxLayers.forEach(layer => observer.observe(layer));
+    window.requestAnimationFrame(() => {
+      document.documentElement.classList.remove("scroll-motion-init");
+    });
   } else {
+    sectionTargets.forEach(element => {
+      element.classList.add(element.id === "conference-intro" ? "reveal-section" : "section-reveal");
+      element.classList.add("is-visible");
+    });
     document.querySelectorAll(".reveal-on-scroll").forEach(element => element.classList.add("is-visible"));
   }
 })();

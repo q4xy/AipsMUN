@@ -193,12 +193,41 @@
 </head>
 <body>
 
-  <div class="top-strip" aria-label="Conference information">
-    <span class="top-strip-label"><span aria-hidden="true">•</span> Official Diplomatic Portal · Session 2026</span>
-    <span class="top-strip-dates">Conference dates: Nov 13, 2026 · Padappai, Chennai</span>
-  </div>
-
   <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="top-strip" aria-label="Conference information">
+      <span class="top-strip-label"><span aria-hidden="true">•</span> Official Diplomatic Portal · Session 2026</span>
+      <span class="top-strip-dates">Conference dates: Nov 13, 2026 · Padappai, Chennai</span>
+    </div>
+
+    <nav class="navbar" aria-label="Main navigation">
+      <a class="nav-brand" href="#home" aria-label="AIPS MUN home">
+        <div class="nav-logo-slot">
+          <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Crest" />
+        </div>
+        <div class="nav-titles">
+          <span class="nav-title-main">AIPS MUN 2026</span>
+        </div>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Open navigation">
+        <span></span><span></span><span></span>
+      </button>
+
+      <ul class="nav-menu" id="primary-navigation" aria-hidden="false">
+        <li><a class="nav-item" href="#conference-intro">About</a></li>
+        <li><a class="nav-item" href="#committees">Committees</a></li>
+        <li><a class="nav-item" href="#secretariat">Secretariat</a></li>
+        <li><a class="nav-item" href="#chairpersons">Chairpersons</a></li>
+        <li><a class="nav-item" href="#timeline">Schedule</a></li>
+        <li><a class="nav-item" href="#faqs">FAQs</a></li>
+        <li class="nav-register-slot">
+          <a class="btn-nav-register registration-link" data-registration-link href="#register">Register</a>
+        </li>
+      </ul>
+    </nav>
+  </header>
 
   <!-- CELESTIAL BACKGROUND WITH AIPS EMBLEM WATERMARK & CONSTELLATIONS -->
   <div class="aips-celestial-bg" aria-hidden="true">
@@ -222,30 +251,6 @@
       <div class="rail-indicator-dot"></div>
     </nav>
   </aside>
-
-  <a class="nav-brand" href="#home" aria-label="AIPS MUN home">
-    <div class="nav-logo-slot">
-      <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="AIPS MUN Crest" />
-    </div>
-    <div class="nav-titles">
-      <span class="nav-title-main">AIPS MUN 2026</span>
-    </div>
-  </a>
-
-  <!-- NAVBAR (PEC HACKS SLEEK COMPACT STYLE: NO HAMBURGER BUTTON, LOW HEIGHT, CRISP TOPICS) -->
-  <nav class="navbar" aria-label="Main navigation">
-    <ul class="nav-menu" id="primary-navigation">
-      <li><a class="nav-item" href="#conference-intro">About</a></li>
-      <li><a class="nav-item" href="#committees">Committees</a></li>
-      <li><a class="nav-item" href="#secretariat">Secretariat</a></li>
-      <li><a class="nav-item" href="#chairpersons">Chairpersons</a></li>
-      <li><a class="nav-item" href="#timeline">Schedule</a></li>
-      <li><a class="nav-item" href="#faqs">FAQs</a></li>
-      <li class="nav-register-slot">
-        <a class="btn-nav-register registration-link" data-registration-link href="#register">Register</a>
-      </li>
-    </ul>
-  </nav>
 
   <!-- Continuous conference page -->
   <main class="page-host" id="main-content">
@@ -560,7 +565,7 @@
           </div>
         </div>
 
-        <dialog class="leadership-dossier-dialog" aria-labelledby="leadershipDossierName">
+        <dialog class="leadership-dossier-dialog" aria-labelledby="leadershipDossierName" data-lenis-prevent>
           <button class="leadership-dossier-close" type="button" aria-label="Close profile dossier">×</button>
           <div class="leadership-dossier-heading">
             <span class="leadership-dossier-monogram" data-dossier-monogram aria-hidden="true"></span>
@@ -1077,7 +1082,7 @@
 
   <!-- ================= DEDICATED CHAMBER DAIS & BRIEF MODAL ================= -->
   <div class="modal-veil" id="chamberModal" onclick="checkCloseModal(event, 'chamberModal')">
-    <div class="modal-card modal-card-large" role="dialog" aria-modal="true" aria-labelledby="chModalName" tabindex="-1">
+    <div class="modal-card modal-card-large" role="dialog" aria-modal="true" aria-labelledby="chModalName" tabindex="-1" data-lenis-prevent>
       <button class="close-btn" type="button" aria-label="Close chamber details" onclick="hideChamberModal()">&times;</button>
       
       <div class="chamber-modal-heading" style="display: flex; align-items: center; gap: 18px; margin-bottom: 2rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 1.5rem;">
@@ -1104,7 +1109,7 @@
 
   <!-- ================= COUNCIL DOSSIER MODAL ================= -->
   <div class="modal-veil" id="detailModal" onclick="checkCloseModal(event, 'detailModal')">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName" tabindex="-1">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName" tabindex="-1" data-lenis-prevent>
       <button class="close-btn" type="button" aria-label="Close council details" onclick="hideModal()">&times;</button>
       <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 1.5rem;">
         <div class="comm-logo-frame modal-comm-frame">
@@ -1365,21 +1370,6 @@
       updateActiveNavigation();
     });
     updateActiveNavigation();
-
-    const revealSections = document.querySelectorAll("#conference-intro, #secretary-message, #objectives, #committees, #secretariat, #chairpersons, #timeline, #register");
-    if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const revealObserver = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add("is-visible");
-          revealObserver.unobserve(entry.target);
-        });
-      }, { threshold: 0.08 });
-      revealSections.forEach(section => {
-        section.classList.add("reveal-section");
-        revealObserver.observe(section);
-      });
-    }
 
     const boardSection = document.getElementById("chairpersons");
     if (boardSection && "IntersectionObserver" in window) {
