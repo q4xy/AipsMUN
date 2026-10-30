@@ -16,14 +16,6 @@
   --shadow-gold: 0 10px 30px -10px rgba(212, 175, 55, 0.35);
 }
 
-html.lenis, html.lenis body {
-  height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
 html {
   scroll-behavior: auto;
   scroll-padding-top: 65px;
@@ -49,6 +41,12 @@ body {
   z-index: 0 !important;
   overflow: hidden;
   background-color: var(--bg-deep);
+  background-image:
+    linear-gradient(rgba(3, 6, 17, 0.24), rgba(3, 6, 17, 0.24)),
+    url("public/assets/aips-mun-2026-watermark.webp");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .aips-watermark-emblem {
@@ -2806,7 +2804,7 @@ p,
 /* Preserve the existing subpage treatment. */
 .timeline-page,
 .subpage-main {
-  background: rgba(3, 6, 17, 0.72) !important;
+  background: rgba(3, 6, 17, 0.4) !important;
   backdrop-filter: blur(10px) !important;
   -webkit-backdrop-filter: blur(10px) !important;
   position: relative !important;
@@ -4180,9 +4178,9 @@ body:not(.subpage) #register .portal-box {
 }
 
 body:not(.subpage) #register .registration-emblem {
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 1rem;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 0.65rem;
 }
 
 body:not(.subpage) #register .registration-emblem img {
@@ -4196,7 +4194,7 @@ body:not(.subpage) #register .registration-eyebrow {
 }
 
 body:not(.subpage) #register .registration-heading {
-  margin: 0.55rem 0 0.7rem;
+  margin: 0.4rem 0 0.5rem;
   font-size: clamp(2rem, 4vw, 2.85rem);
   line-height: 1.12;
 }
@@ -4209,8 +4207,8 @@ body:not(.subpage) #register .registration-copy {
 
 body:not(.subpage) #register .registration-warning {
   max-width: 680px;
-  margin: 1rem auto 0;
-  padding: 0.8rem 1rem;
+  margin: 0.75rem auto 0;
+  padding: 0.65rem 0.85rem;
   border: 1px solid rgba(212, 175, 55, 0.24);
   background: rgba(4, 8, 20, 0.35);
   font-size: 0.94rem !important;
@@ -4219,12 +4217,12 @@ body:not(.subpage) #register .registration-warning {
 
 body:not(.subpage) #register .registration-link {
   min-height: 48px;
-  margin: 1.15rem auto 0;
+  margin: 0.8rem auto 0;
   padding: 0.75rem 1.8rem;
 }
 
 body:not(.subpage) #register .registration-description {
-  margin: 0.55rem auto 0;
+  margin: 0.4rem auto 0;
   font-size: 0.9rem !important;
 }
 
@@ -4270,7 +4268,7 @@ body:not(.subpage) .card-meta-content {
 
 @media (max-width: 680px) {
   body:not(.subpage) #register .portal-box {
-    padding: 1.25rem 1rem;
+      padding: 1.15rem 1rem;
   }
 
   body:not(.subpage) #register .registration-emblem {
@@ -4607,5 +4605,503 @@ body:not(.subpage) .page-section {
 @media (prefers-reduced-motion: reduce) {
   .site-header .nav-toggle span {
     transition: none;
+  }
+}
+
+/* Natural page flow, stable anchor offsets, and restrained motion. */
+:root {
+  --site-header-height: 96px;
+}
+
+html {
+  scroll-behavior: auto !important;
+  scroll-padding-top: calc(var(--site-header-height) + 0.75rem);
+}
+
+body:not(.subpage) main.page-host {
+  min-height: 0;
+}
+
+body:not(.subpage) .page-section {
+  min-height: 0;
+  scroll-margin-top: 0 !important;
+}
+
+body:not(.subpage) .content-wrap {
+  padding-top: clamp(2.5rem, 5vw, 4rem);
+  padding-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+
+.site-header .top-strip {
+  border-bottom-color: rgba(212, 175, 55, 0.2);
+}
+
+.site-header .nav-menu {
+  gap: clamp(0.65rem, 1.1vw, 1.15rem) !important;
+}
+
+.site-header .nav-item.active::after {
+  height: 1px !important;
+  background: var(--gold-bright) !important;
+  box-shadow: none !important;
+}
+
+.site-header .btn-nav-register {
+  color: #080b12 !important;
+  background: var(--gold-foil) !important;
+  box-shadow: 0 3px 14px rgba(212, 175, 55, 0.18) !important;
+}
+
+.site-header .btn-nav-register:hover,
+.site-header .btn-nav-register:focus-visible {
+  background: #ffe8a3 !important;
+  box-shadow: 0 5px 18px rgba(212, 175, 55, 0.3) !important;
+}
+
+.reveal-section,
+.section-reveal {
+  transform: translate3d(0, 12px, 0);
+  transition-duration: 480ms;
+}
+
+.section-reveal {
+  transform: translate3d(0, 10px, 0);
+}
+
+.comm-card.reveal-section:nth-child(n),
+.cinema-card.reveal-section:nth-child(n),
+.chamber-card.reveal-section:nth-child(n),
+.timeline-entry.reveal-section:nth-child(n),
+.objectives-list article.reveal-section:nth-child(n),
+.schedule-ledger .ledger-row.reveal-section:nth-child(n) {
+  transition-delay: 0ms;
+}
+
+.comm-card.reveal-section:nth-child(2),
+.cinema-card.reveal-section:nth-child(2),
+.chamber-card.reveal-section:nth-child(2),
+.timeline-entry.reveal-section:nth-child(2),
+.objectives-list article.reveal-section:nth-child(2) {
+  transition-delay: 70ms;
+}
+
+.comm-card.reveal-section:nth-child(3),
+.cinema-card.reveal-section:nth-child(3),
+.chamber-card.reveal-section:nth-child(3),
+.timeline-entry.reveal-section:nth-child(3),
+.objectives-list article.reveal-section:nth-child(3) {
+  transition-delay: 140ms;
+}
+
+.comm-card.reveal-section:nth-child(4),
+.cinema-card.reveal-section:nth-child(4),
+.chamber-card.reveal-section:nth-child(4),
+.timeline-entry.reveal-section:nth-child(4),
+.objectives-list article.reveal-section:nth-child(4) {
+  transition-delay: 180ms;
+}
+
+body:not(.subpage) .timeline-entry.reveal-section:nth-child(n + 5) {
+  transition-delay: 180ms;
+}
+
+body:not(.subpage) .letter-photo-emblem img,
+body:not(.subpage) .leadership-card-photo {
+  transition: transform 220ms ease-out;
+}
+
+body:not(.subpage) .faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  max-height: none !important;
+  opacity: 1 !important;
+  transition: grid-template-rows 260ms ease !important;
+}
+
+body:not(.subpage) .faq-panel > .faq-content {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 !important;
+  padding-block: 0 !important;
+  border-top: 0 !important;
+}
+
+body:not(.subpage) .faq-item.is-open .faq-panel {
+  grid-template-rows: 1fr;
+}
+
+body:not(.subpage) .faq-item.is-open .faq-panel > .faq-content {
+  margin-top: 0.2rem !important;
+  padding-block: 0.85rem 1rem !important;
+  border-top: 1px solid rgba(148, 163, 184, 0.14) !important;
+}
+
+.site-header .nav-toggle:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 3px;
+}
+
+body:not(.subpage) #register .portal-box {
+  padding: clamp(1.25rem, 2vw, 1.65rem) clamp(1rem, 3vw, 2rem);
+}
+
+body:not(.subpage) #register .registration-emblem {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 0.65rem;
+}
+
+body:not(.subpage) #register .registration-warning {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+}
+
+body:not(.subpage) #register .registration-link {
+  margin-top: 0.8rem;
+}
+
+body:not(.subpage) #register .registration-description {
+  margin-top: 0.4rem;
+}
+
+.resource-card,
+.comm-card,
+.chamber-card,
+.cinema-card,
+.faq-item,
+.btn-gold,
+.btn-outline-gold,
+.resource-brochure-button {
+  transition-duration: 180ms;
+}
+
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  body:not(.subpage) .resource-card:hover,
+  body:not(.subpage) .comm-card:hover,
+  body:not(.subpage) .chamber-card:hover,
+  body:not(.subpage) .cinema-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 620px) {
+  :root {
+    --site-header-height: 108px;
+  }
+
+  body {
+    --site-header-height: 108px;
+  }
+
+  .site-header .top-strip {
+    min-height: 42px;
+  }
+
+  .site-header .navbar {
+    gap: 0.75rem;
+  }
+
+  .site-header .nav-menu {
+    gap: 0.75rem !important;
+  }
+
+  body:not(.subpage) .content-wrap {
+    padding-inline: 1rem;
+  }
+
+  body:not(.subpage) .formal-heading-box {
+    margin-bottom: 1.75rem;
+    padding-left: 0.85rem;
+  }
+
+  body:not(.subpage) .faq-trigger {
+    align-items: flex-start !important;
+  }
+
+  body:not(.subpage) .faq-q-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body:not(.subpage) #register .portal-box {
+    padding: 1.15rem 1rem;
+  }
+}
+
+@media (max-width: 1100px) {
+  body:not(.subpage) .side-rail-container {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .reveal-section,
+  .section-reveal,
+  .formal-heading-box.reveal-section .main-heading,
+  .objectives-heading.reveal-section .main-heading,
+  .resource-heading-copy.reveal-section .main-heading,
+  body:not(.subpage) .letter-photo-emblem img,
+  body:not(.subpage) .leadership-card-photo {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  body:not(.subpage) .scroll-cue span::after {
+    animation: none;
+  }
+}
+
+body:not(.subpage) .btn-gold:not(:disabled) {
+  color: #080b12 !important;
+  background: var(--gold-foil) !important;
+  box-shadow: 0 7px 24px rgba(212, 175, 55, 0.2) !important;
+}
+
+body:not(.subpage) .btn-gold:not(:disabled):hover,
+body:not(.subpage) .btn-gold:not(:disabled):focus-visible {
+  color: #080b12 !important;
+  background: linear-gradient(110deg, #fff1b8, #e4c15b 55%, #b8933b) !important;
+  box-shadow: 0 9px 28px rgba(212, 175, 55, 0.3) !important;
+}
+
+body:not(.subpage) .btn-gold:disabled {
+  color: #a9b4c5 !important;
+  border-color: rgba(212, 175, 55, 0.2) !important;
+  background: rgba(212, 175, 55, 0.06) !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+}
+
+body:not(.subpage) .btn-outline-gold {
+  color: var(--gold-bright) !important;
+  border-color: rgba(212, 175, 55, 0.4) !important;
+  background: rgba(212, 175, 55, 0.05) !important;
+}
+
+body:not(.subpage) .btn-outline-gold:hover,
+body:not(.subpage) .btn-outline-gold:focus-visible {
+  color: #fff !important;
+  border-color: rgba(243, 215, 138, 0.72) !important;
+  background: rgba(212, 175, 55, 0.12) !important;
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.12) !important;
+}
+
+body:not(.subpage) #register .portal-box {
+  border-color: rgba(212, 175, 55, 0.3);
+  background:
+    radial-gradient(ellipse at var(--light-x, 50%) var(--light-y, 45%), rgba(212, 175, 55, 0.1), transparent 44%),
+    linear-gradient(133deg, rgba(14, 22, 40, 0.97), rgba(7, 11, 20, 0.98));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3), 0 0 36px rgba(212, 175, 55, 0.06);
+}
+
+body:not(.subpage) #register .portal-box::after {
+  border-color: rgba(212, 175, 55, 0.14);
+}
+
+body:not(.subpage) #resources .resource-brochure-cta {
+  border-color: rgba(212, 175, 55, 0.28);
+  border-left-color: var(--gold-deep);
+  background: linear-gradient(110deg, rgba(32, 27, 16, 0.62), rgba(10, 15, 27, 0.82));
+}
+
+body:not(.subpage) #resources .resource-brochure-kicker,
+body:not(.subpage) #resources .resource-icon {
+  color: var(--gold-bright);
+}
+
+body:not(.subpage) #resources .resource-brochure-button,
+body:not(.subpage) #resources .resource-btn {
+  border-color: rgba(212, 175, 55, 0.34);
+  background: rgba(212, 175, 55, 0.08);
+  color: #f0dda0;
+}
+
+body:not(.subpage) #resources .resource-brochure-button:hover,
+body:not(.subpage) #resources .resource-brochure-button:focus-visible {
+  border-color: rgba(243, 215, 138, 0.68);
+  background: rgba(212, 175, 55, 0.16);
+  color: #fff2bd;
+}
+
+body:not(.subpage) #resources .resource-card {
+  border-color: rgba(212, 175, 55, 0.15);
+}
+
+body:not(.subpage) #resources .resource-card:hover,
+body:not(.subpage) #resources .resource-card:focus-within {
+  border-color: rgba(243, 215, 138, 0.38);
+}
+
+body:not(.subpage) #resources .resource-icon {
+  border-color: rgba(212, 175, 55, 0.28);
+  background: rgba(212, 175, 55, 0.07);
+}
+
+body:not(.subpage) .faq-item:hover,
+body:not(.subpage) .faq-item.is-open {
+  border-color: rgba(212, 175, 55, 0.4) !important;
+}
+
+body:not(.subpage) .faq-q-num,
+body:not(.subpage) .faq-icon-wrapper {
+  color: var(--gold-bright) !important;
+}
+
+body:not(.subpage) .faq-icon-wrapper {
+  border-color: rgba(212, 175, 55, 0.25) !important;
+  background: rgba(212, 175, 55, 0.06) !important;
+}
+
+body:not(.subpage) .faq-item.is-open .faq-icon-wrapper {
+  color: #080b12 !important;
+  border-color: var(--gold-bright) !important;
+  background: var(--gold-bright) !important;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.22) !important;
+}
+
+body:not(.subpage) > footer {
+  border-top-color: rgba(212, 175, 55, 0.2);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.06), transparent 52%),
+    #080b12;
+}
+
+body:not(.subpage) .footer-column-title {
+  color: #cdbb82;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.subpage) *,
+  body:not(.subpage) *::before,
+  body:not(.subpage) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body:not(.subpage) #register .portal-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 760px;
+  padding: clamp(1.5rem, 3.5vw, 2.35rem) clamp(1.15rem, 4vw, 2.5rem);
+  overflow: hidden;
+  border: 1px solid rgba(194, 176, 132, 0.34);
+  border-radius: 28px;
+  background: rgba(17, 17, 19, 0.92);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  text-align: center;
+}
+
+body:not(.subpage) #register .portal-box::before,
+body:not(.subpage) #register .portal-box::after {
+  display: none;
+}
+
+body:not(.subpage) #register .registration-emblem {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 0.75rem;
+  border: 1px solid rgba(194, 176, 132, 0.44);
+  border-radius: 50%;
+  background: rgba(28, 26, 23, 0.62);
+  box-shadow: none;
+}
+
+body:not(.subpage) #register .registration-emblem img {
+  width: 72%;
+  height: 72%;
+}
+
+body:not(.subpage) #register .registration-eyebrow {
+  color: #c9bb93 !important;
+  letter-spacing: 0.18em;
+}
+
+body:not(.subpage) #register .registration-heading {
+  color: #f1eee5;
+  margin: 0.4rem 0 0.45rem;
+  font-size: clamp(2rem, 4vw, 2.7rem);
+  line-height: 1.12;
+}
+
+body:not(.subpage) #register .registration-copy {
+  max-width: 48ch;
+  margin: 0;
+  color: #dedbd2 !important;
+  line-height: 1.65;
+}
+
+body:not(.subpage) #register .registration-warning {
+  width: fit-content;
+  max-width: min(100%, 620px);
+  margin: 0.8rem auto 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid rgba(194, 176, 132, 0.28);
+  border-radius: 14px;
+  background: rgba(22, 20, 18, 0.84);
+  color: #eee9dc !important;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+body:not(.subpage) #register .registration-link {
+  min-width: 190px;
+  min-height: 48px;
+  margin: 0.9rem auto 0;
+  padding: 0.72rem 1.7rem;
+  border: 1px solid rgba(230, 216, 177, 0.7) !important;
+  border-radius: 999px !important;
+  background: #c6b27d !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25) !important;
+  color: #1a1916 !important;
+  transition: background 180ms ease, box-shadow 180ms ease, transform 180ms ease !important;
+}
+
+body:not(.subpage) #register .registration-link:hover,
+body:not(.subpage) #register .registration-link:focus-visible {
+  background: #d3c292 !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32) !important;
+  transform: translateY(-2px);
+}
+
+body:not(.subpage) #register .registration-link:active {
+  transform: translateY(0);
+}
+
+body:not(.subpage) #register .registration-description {
+  margin: 0.45rem auto 0;
+  color: #c7c3ba !important;
+  font-size: 0.85rem !important;
+}
+
+@media (max-width: 620px) {
+  body:not(.subpage) #register .portal-box {
+    padding: 1.35rem 1rem;
+    border-radius: 22px;
+  }
+
+  body:not(.subpage) #register .registration-warning {
+    padding: 0.65rem 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.subpage) #register .registration-link {
+    transition: none !important;
   }
 }

@@ -33,7 +33,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   scroll-padding-top: 65px;
 }
 
@@ -612,14 +612,7 @@ body {
 }
 
 .post-hero-content::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background: url("public/assets/aips-mun-atmosphere.png") center top / 1400px auto no-repeat;
-  content: "";
-  opacity: 0.08;
-  filter: brightness(0.5) saturate(0.7);
-  pointer-events: none;
+  display: none;
 }
 
 .post-hero-content > * {
@@ -633,26 +626,21 @@ body {
 }
 
 .subpage main.page-host::before {
-  position: absolute;
+  position: fixed;
   z-index: 0;
   inset: 0;
-  background: url("public/assets/aips-mun-atmosphere.png") center top / 1400px auto no-repeat;
+  background:
+    linear-gradient(rgba(3, 6, 17, 0.24), rgba(3, 6, 17, 0.24)),
+    url("public/assets/aips-mun-2026-watermark.webp") center / cover no-repeat;
   content: "";
-  opacity: 0.08;
-  filter: brightness(0.5) saturate(0.7);
+  opacity: 1;
+  filter: none;
   pointer-events: none;
 }
 
 .subpage main.page-host > * {
   position: relative;
   z-index: 1;
-}
-
-@media (max-width: 620px) {
-  .post-hero-content::before,
-  .subpage main.page-host::before {
-    background-size: 1200px auto;
-  }
 }
 
 .skip-link {

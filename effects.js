@@ -25,8 +25,9 @@
      "blend and use some constellations like that IT WILL BE GOOD RATHER THAN PLAIN BG"
      ============================================================================== */
   const constellationCanvas = document.getElementById("constellationCanvas");
-  if (constellationCanvas && !reducedMotion.matches) {
-    const ctx = constellationCanvas.getContext("2d");
+  const constellationContext = constellationCanvas?.getContext("2d");
+  if (constellationCanvas && constellationContext && !reducedMotion.matches) {
+    const ctx = constellationContext;
     let width = 0;
     let height = 0;
     let stars = [];
@@ -76,7 +77,15 @@
     }, { passive: true });
 
     let lastTime = 0;
+    let constellationFrame = 0;
     function renderConstellations(time) {
+      constellationFrame = 0;
+      if (document.hidden) return;
+      if (time - lastTime < 1000 / 30) {
+        constellationFrame = requestAnimationFrame(renderConstellations);
+        return;
+      }
+      lastTime = time;
       ctx.clearRect(0, 0, width, height);
 
       // Update & Draw stars
@@ -140,51 +149,25 @@
         }
       }
 
-      requestAnimationFrame(renderConstellations);
+      constellationFrame = requestAnimationFrame(renderConstellations);
     }
-    requestAnimationFrame(renderConstellations);
-  }
-
-  /* ==============================================================================
-     3. LENIS SMOOTH MOMENTUM SCROLL ENGINE
-     "add smooth scroll though all page"
-     ============================================================================== */
-  let lenisInstance = null;
-  if (typeof Lenis !== "undefined" && !reducedMotion.matches) {
-    lenisInstance = new Lenis({
-      duration: 1.25,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      smoothTouch: false
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (constellationFrame) window.cancelAnimationFrame(constellationFrame);
+        constellationFrame = 0;
+      } else if (!constellationFrame) {
+        constellationFrame = window.requestAnimationFrame(renderConstellations);
+      }
     });
-
-    function raf(time) {
-      lenisInstance.raf(time);
-      requestAnimationFrame(raf);
-    }
-    requestAnimationFrame(raf);
+    constellationFrame = window.requestAnimationFrame(renderConstellations);
   }
 
-  const modalScrollObserver = new MutationObserver(() => {
-    const modalIsOpen = document.querySelector(".modal-veil.open, dialog[open]");
-    if (modalIsOpen) lenisInstance?.stop();
-    else lenisInstance?.start();
-  });
-  document.querySelectorAll(".modal-veil, dialog").forEach(modal => {
-    modalScrollObserver.observe(modal, { attributes: true, attributeFilter: ["class", "open"] });
-  });
-
   /* ==============================================================================
-     4. PARALLAX SCROLL (HERO TO NEXT SECTION)
-     "i need parallax scroll for the hero page to next page of hero page add a smooth scrool transition"
+     3. LIGHTWEIGHT SCROLL EFFECTS
      ============================================================================== */
   const heroMedia = document.querySelector(".hero-bg-media");
   const heroContent = document.querySelector(".hero-pixel-wrap");
   const aipsWatermark = document.getElementById("aipsWatermark");
-  const confIntroSection = document.getElementById("conference-intro");
   const sectionParallaxLayers = [...document.querySelectorAll(
     ".letter-photo-emblem img, .leadership-card-photo"
   )];
@@ -200,52 +183,43 @@
   function handleParallax(scrollY) {
     if (reducedMotion.matches) return;
 
-    // Parallax on hero photo background (moves slower down, subtle zoom)
     if (heroMedia) {
-      const mediaTranslate = scrollY * 0.42;
-      const mediaScale = 1 + Math.min(0.12, scrollY * 0.0003);
-      heroMedia.style.transform = `translate3d(0, ${mediaTranslate}px, 0) scale(${mediaScale})`;
+      const mediaTranslate = Math.min(scrollY * 0.12, 42);
+      heroMedia.style.transform = `translate3d(0, ${mediaTranslate}px, 0)`;
     }
 
-    // Parallax & fade on hero content
     if (heroContent) {
-      const contentTranslate = scrollY * 0.22;
-      const opacity = Math.max(0, 1 - scrollY / 680);
+      const contentTranslate = Math.min(scrollY * 0.06, 18);
+      const opacity = Math.max(0.9, 1 - scrollY / 6800);
       heroContent.style.transform = `translate3d(0, ${contentTranslate}px, 0)`;
       heroContent.style.opacity = opacity.toFixed(3);
     }
 
-    // Parallax on centered AIPS emblem background
     if (aipsWatermark) {
-      const watermarkTranslate = scrollY * 0.12;
+      const watermarkTranslate = Math.min(scrollY * 0.04, 24);
       aipsWatermark.style.transform = `translate3d(-50%, calc(-50% + ${watermarkTranslate}px), 0)`;
     }
-
-    // Smooth gliding lift on conference intro section
-    if (confIntroSection && scrollY < window.innerHeight) {
-      const lift = Math.max(-25, (scrollY - window.innerHeight * 0.3) * -0.06);
-      confIntroSection.style.transform = `translate3d(0, ${lift}px, 0)`;
-    } else if (confIntroSection) {
-      confIntroSection.style.transform = "translate3d(0, 0, 0)";
-    }
   }
 
-  if (lenisInstance) {
-    lenisInstance.on("scroll", ({ scroll }) => {
-      updateScrollProgress(scroll);
-      handleParallax(scroll);
+  let scrollEffectsFrame = 0;
+  function scheduleScrollEffects() {
+    if (scrollEffectsFrame) return;
+    scrollEffectsFrame = window.requestAnimationFrame(() => {
+      scrollEffectsFrame = 0;
+      const scrollY = window.scrollY;
+      updateScrollProgress(scrollY);
+      handleParallax(scrollY);
       scheduleSectionParallax();
     });
-  } else {
-    window.addEventListener("scroll", () => {
-      updateScrollProgress(window.scrollY);
-      handleParallax(window.scrollY);
-      scheduleSectionParallax();
-    }, { passive: true });
   }
 
+  window.addEventListener("scroll", scheduleScrollEffects, { passive: true });
   updateScrollProgress();
-  window.addEventListener("resize", () => updateScrollProgress(), { passive: true });
+  handleParallax(window.scrollY);
+  window.addEventListener("resize", () => {
+    updateScrollProgress();
+    scheduleSectionParallax();
+  }, { passive: true });
 
   function updateSectionParallax() {
     parallaxFrame = 0;
@@ -268,38 +242,15 @@
 
   window.addEventListener("resize", scheduleSectionParallax, { passive: true });
 
-  // Smooth scroll click handler for all anchor links
-  document.querySelectorAll('a[href^="#"]').forEach(link => {
-    link.addEventListener("click", event => {
-      const targetHash = link.getAttribute("href");
-      if (!targetHash || targetHash === "#") return;
-      const targetElement = document.querySelector(targetHash);
-      if (targetElement) {
-        event.preventDefault();
-        if (lenisInstance) {
-          const headerOffset = document.querySelector(".site-header")?.getBoundingClientRect().height ?? 0;
-          lenisInstance.scrollTo(targetElement, { offset: -(headerOffset + 8) });
-        } else {
-          targetElement.scrollIntoView({
-            behavior: reducedMotion.matches ? "auto" : "smooth",
-            block: "start"
-          });
-        }
-        try {
-          if (window.location.hash !== targetHash) {
-            window.history.pushState(null, "", targetHash);
-          }
-        } catch (_) {}
-      }
-    });
-  });
-
   /* ==============================================================================
-     5. FAQ ACCORDION DROPDOWN ENGINE
+     4. FAQ ACCORDION DROPDOWN ENGINE
      "RESEARCH MUN QUESTIONS PROBABLY THEY ASK ON GOOGLE PUT THERE LIKE DROPDOWN THEY GET ANSWER"
      ============================================================================== */
   const faqTriggers = document.querySelectorAll(".faq-trigger");
   faqTriggers.forEach(trigger => {
+    const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+    panel?.setAttribute("aria-hidden", "true");
+
     trigger.addEventListener("click", () => {
       const currentItem = trigger.closest(".faq-item");
       if (!currentItem) return;
@@ -310,18 +261,23 @@
         if (openItem !== currentItem) {
           openItem.classList.remove("is-open");
           const otherTrigger = openItem.querySelector(".faq-trigger");
-          if (otherTrigger) otherTrigger.setAttribute("aria-expanded", "false");
+          if (otherTrigger) {
+            otherTrigger.setAttribute("aria-expanded", "false");
+            document.getElementById(otherTrigger.getAttribute("aria-controls"))
+              ?.setAttribute("aria-hidden", "true");
+          }
         }
       });
 
       // Toggle current item
       currentItem.classList.toggle("is-open", !isOpen);
       trigger.setAttribute("aria-expanded", String(!isOpen));
+      panel?.setAttribute("aria-hidden", String(isOpen));
     });
   });
 
   /* ==============================================================================
-     6. MOBILE MENU (IF ON SMALL MOBILE ONLY)
+     5. MOBILE MENU
      ============================================================================== */
   const menuButton = document.querySelector(".nav-toggle");
   const menu = document.getElementById("primary-navigation");
@@ -354,7 +310,7 @@
   }
 
   /* ==============================================================================
-     7. CARD HOVER LIGHT REFLECTION & SCROLL REVEALS
+     6. CARD HOVER LIGHT REFLECTION & SCROLL REVEALS
      ============================================================================== */
   document.querySelectorAll(".portal-box, .sec-letter-card, .comm-card, .chamber-card, .faq-item").forEach(card => {
     card.addEventListener("pointermove", event => {
