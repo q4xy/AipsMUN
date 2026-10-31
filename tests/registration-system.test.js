@@ -30,7 +30,6 @@ class FakeSheet {
   }
   setFrozenRows(count) { this.frozenRows = count; }
   appendRow(row) { this.rows.push(row.slice()); }
-  deleteRow(row) { this.rows.splice(row - 1, 1); }
   getRange(row, column, rowCount = 1, columnCount = 1) {
     return new FakeRange(this, row, column, rowCount, columnCount);
   }
@@ -191,13 +190,25 @@ test("website inline scripts and deployment configuration parse", () => {
     if (filename === "secretariat.html") {
       assert.match(html, /class="hidden-access-trigger"/);
       assert.doesNotMatch(html, /<dialog|bypass-login|access code/i);
+      assert.match(html, /AIPS MUN 2026 — SECRETARIAT/);
+      assert.match(html, /className = "registrations-table"/);
+      assert.match(html, /\["Delegate", "Email", "Committee", "Submitted", "Status", "Details", "Actions"\]/);
       assert.match(
         html,
-        /hiddenAccessTrigger\.addEventListener\("click", async \(\) => \{\s*try \{\s*const session = await requestJson\("\/api\/auth"\)/
+        /hiddenAccessTrigger\.addEventListener\("click", async \(\) => \{\s*try \{\s*await requestJson\("\/api\/auth"\);\s*window\.location\.assign\(DASHBOARD_PATH\)/
       );
+      assert.match(html, /window\.location\.assign\(DASHBOARD_PATH\)/);
+      assert.match(html, /const DASHBOARD_PATH = "\/aipsmun2026\/dashboard"/);
+      assert.match(html, /window\.location\.assign\(LOGIN_PATH\)/);
+      const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");
+      assert.match(stylesheet, /\.hidden-access-trigger\s*\{[^}]*width:\s*35px;[^}]*height:\s*35px;/s);
     }
   }
-  JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
+  const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
+  assert.ok(vercel.rewrites.some(route =>
+    route.source === "/aipsmun2026/dashboard" &&
+    route.destination === "/secretariat.html"
+  ));
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {

@@ -3,6 +3,14 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/aipsmun2026/dashboard",
+      "destination": "/secretariat.html"
+    },
+    {
+      "source": "/aipsmun2026/dashboard/",
+      "destination": "/secretariat.html"
+    },
+    {
       "source": "/aipsmun2026",
       "destination": "/secretariat.html"
     },

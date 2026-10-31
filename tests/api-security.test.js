@@ -87,6 +87,80 @@ test("admin login issues a secure session cookie and logout clears it", () => {
   }
 });
 
+test("authenticated dashboard loads registrations and submits individual decisions", async () => {
+  process.env.SECRETARIAT_USERNAME = "test-admin";
+  process.env.SECRETARIAT_PASSWORD = "not-a-production-password";
+  process.env.SECRETARIAT_SESSION_SECRET = "test-only-session-secret-long-enough-123";
+  process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
+  process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
+  const { createSession } = require("../lib/secretariat-security");
+  const registrations = require("../api/registrations");
+  const decision = require("../api/registrations/[id]");
+  const originalFetch = global.fetch;
+  const sessionCookie = `aipsmun_session=${createSession(process.env.SECRETARIAT_USERNAME)}`;
+  const registration = {
+    id: "00000000-0000-4000-8000-000000000001",
+    committee: "UNSC",
+    status: "PENDING",
+    responses: { "Delegate name": "Delegate Example", "Email Address": "delegate@example.test" }
+  };
+  const backendCalls = [];
+  global.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    backendCalls.push(request);
+    const data = request.action === "registrations"
+      ? {
+          total: 1,
+          pending: 1,
+          approved: 0,
+          rejected: 0,
+          committees: [],
+          registrations: [registration]
+        }
+      : {
+          registration: { ...registration, status: request.status },
+          unchanged: false
+        };
+    return { ok: true, json: async () => ({ ok: true, data }) };
+  };
+
+  try {
+    const loaded = createResponse();
+    await registrations({
+      method: "GET",
+      headers: { cookie: sessionCookie },
+      query: { status: "PENDING" }
+    }, loaded);
+    assert.equal(loaded.statusCode, 200);
+    assert.equal(JSON.parse(loaded.body).registrations[0].responses["Delegate name"], "Delegate Example");
+
+    for (const status of ["APPROVED", "REJECTED"]) {
+      const result = createResponse();
+      await decision({
+        method: "POST",
+        headers: {
+          cookie: sessionCookie,
+          origin: "https://aipsmun.vercel.app",
+          host: "aipsmun.vercel.app",
+          "content-type": "application/json"
+        },
+        query: { id: registration.id },
+        body: { status }
+      }, result);
+      assert.equal(result.statusCode, 200);
+      assert.equal(JSON.parse(result.body).registration.status, status);
+    }
+
+    assert.deepEqual(backendCalls.map(({ action, status, actor }) => [action, status, actor]), [
+      ["registrations", "PENDING", undefined],
+      ["decide", "APPROVED", process.env.SECRETARIAT_USERNAME],
+      ["decide", "REJECTED", process.env.SECRETARIAT_USERNAME]
+    ]);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("public availability endpoint returns only the approved aggregate allowlist", async () => {
   process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
   process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
