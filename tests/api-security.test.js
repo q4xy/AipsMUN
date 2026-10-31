@@ -11,10 +11,15 @@ function createResponse() {
   };
 }
 
+function configureAuthentication() {
+  process.env.SECRETARIAT_LOGIN_PASSWORDS =
+    JSON.stringify(["test-only-credential-alpha", "test-only-credential-beta"]);
+  process.env.SECRETARIAT_SESSION_KEY =
+    "test-only-signing-key-that-is-at-least-32-characters";
+}
+
 test("private portal APIs reject requests without a signed administrator session", async () => {
-  process.env.SECRETARIAT_USERNAME = "test-admin";
-  process.env.SECRETARIAT_PASSWORD = "not-a-production-password";
-  process.env.SECRETARIAT_SESSION_SECRET = "test-only-session-secret-long-enough-123";
+  configureAuthentication();
 
   const auth = require("../api/auth");
   const registrations = require("../api/registrations");
@@ -44,6 +49,7 @@ test("private portal APIs reject requests without a signed administrator session
 });
 
 test("admin login issues a secure session cookie and logout clears it", () => {
+  configureAuthentication();
   const previousNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
   try {
@@ -59,11 +65,13 @@ test("admin login issues a secure session cookie and logout clears it", () => {
       headers,
       body: {
         action: "login",
-        username: process.env.SECRETARIAT_USERNAME,
-        password: process.env.SECRETARIAT_PASSWORD
+        username: "test-admin",
+        password: "test-only-credential-alpha"
       }
     }, loginResponse);
     assert.equal(loginResponse.statusCode, 200);
+    assert.equal(loginResponse.body.includes("test-only-credential-alpha"), false);
+    assert.equal(JSON.parse(loginResponse.body).username, "Secretariat Administrator");
     const cookie = loginResponse.headers["set-cookie"];
     assert.match(cookie, /HttpOnly/);
     assert.match(cookie, /SameSite=Strict/);
@@ -87,17 +95,47 @@ test("admin login issues a secure session cookie and logout clears it", () => {
   }
 });
 
+test("both configured login passwords work; invalid passwords are rejected", () => {
+  configureAuthentication();
+  const auth = require("../api/auth");
+  const headers = {
+    origin: "https://aipsmun.vercel.app",
+    host: "aipsmun.vercel.app",
+    "content-type": "application/json"
+  };
+  for (const password of [
+    "test-only-credential-alpha",
+    "test-only-credential-beta"
+  ]) {
+    const response = createResponse();
+    auth({
+      method: "POST",
+      headers,
+      body: { action: "login", username: "any-admin-label", password }
+    }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.includes(password), false);
+  }
+
+  const invalid = createResponse();
+  auth({
+    method: "POST",
+    headers,
+    body: { action: "login", username: "any-admin-label", password: "not-an-allowed-password" }
+  }, invalid);
+  assert.equal(invalid.statusCode, 401);
+  assert.equal(invalid.body.includes("not-an-allowed-password"), false);
+});
+
 test("authenticated dashboard loads registrations and submits individual decisions", async () => {
-  process.env.SECRETARIAT_USERNAME = "test-admin";
-  process.env.SECRETARIAT_PASSWORD = "not-a-production-password";
-  process.env.SECRETARIAT_SESSION_SECRET = "test-only-session-secret-long-enough-123";
+  configureAuthentication();
   process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
   process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
   const { createSession } = require("../lib/secretariat-security");
   const registrations = require("../api/registrations");
   const decision = require("../api/registrations/[id]");
   const originalFetch = global.fetch;
-  const sessionCookie = `aipsmun_session=${createSession(process.env.SECRETARIAT_USERNAME)}`;
+  const sessionCookie = `aipsmun_session=${createSession()}`;
   const registration = {
     id: "00000000-0000-4000-8000-000000000001",
     committee: "UNSC",
@@ -153,8 +191,8 @@ test("authenticated dashboard loads registrations and submits individual decisio
 
     assert.deepEqual(backendCalls.map(({ action, status, actor }) => [action, status, actor]), [
       ["registrations", "PENDING", undefined],
-      ["decide", "APPROVED", process.env.SECRETARIAT_USERNAME],
-      ["decide", "REJECTED", process.env.SECRETARIAT_USERNAME]
+      ["decide", "APPROVED", "Secretariat Administrator"],
+      ["decide", "REJECTED", "Secretariat Administrator"]
     ]);
   } finally {
     global.fetch = originalFetch;

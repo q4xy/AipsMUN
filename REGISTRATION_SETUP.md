@@ -56,15 +56,17 @@ if Preview deployments should have access):
 | --- | --- |
 | `REGISTRATION_BACKEND_URL` | The deployed Apps Script HTTPS `/exec` URL |
 | `REGISTRATION_BACKEND_TOKEN` | The same secret stored in Apps Script Script properties |
-| `SECRETARIAT_USERNAME` | The administrator’s unique login name |
-| `SECRETARIAT_PASSWORD` | A strong, unique administrator password of at least 16 characters |
-| `SECRETARIAT_SESSION_SECRET` | A separately generated random secret of at least 32 characters |
+| `SECRETARIAT_LOGIN_PASSWORDS` | A JSON array containing the two approved Secretariat login passwords |
+| `SECRETARIAT_SESSION_KEY` | A separately generated random signing secret of at least 32 characters |
 
 Use the project’s approved secret manager or a cryptographically secure random
-generator; do not commit values to the repository. Redeploy after setting or
-changing environment variables. Admin sessions are signed, `HttpOnly`, `SameSite`
+generator; do not commit values to the repository. The username field remains
+on the login form, but access is validated by the configured password list and
+the audit actor is recorded as `Secretariat Administrator`. Do not reuse the
+old `SECRETARIAT_USERNAME`, `SECRETARIAT_PASSWORD`, or
+`SECRETARIAT_SESSION_SECRET` variables. Redeploy after setting or changing
+environment variables. Admin sessions are signed, `HttpOnly`, `SameSite`
 cookies with an eight-hour expiry; private API responses are not cacheable.
-The logged-in username is recorded on each decision.
 
 The `/aipsmun2026` route serves the login page. Its registration data is fetched
 only from authenticated API routes. The public `/api/committee-availability`
