@@ -28,11 +28,6 @@ const COMMITTEE_NAMES = {
   IPP: "International Press Photography"
 };
 
-const BYPASS_RATE_LIMIT = {
-  attempts: 5,
-  windowMs: 15 * 60 * 1000
-};
-
 function doPost(event) {
   try {
     const request = JSON.parse(event.postData.contents || "{}");
@@ -117,56 +112,9 @@ function dispatchRequest_(request) {
       return getRegistrationDashboard_(request.status);
     case "decide":
       return decideRegistration_(request);
-    case "bypass-rate-limit":
-      return consumeBypassAttempt_(request.rateLimitKey);
     default:
       throw backendError_(400, "Unsupported backend action.");
   }
-}
-
-function consumeBypassAttempt_(rateLimitKey) {
-  if (typeof rateLimitKey !== "string" || !/^[0-9a-f]{64}$/i.test(rateLimitKey)) {
-    throw backendError_(400, "Invalid access request.");
-  }
-  const sheet = SpreadsheetApp.getActive().getSheetByName("RateLimits");
-  const now = Date.now();
-  const lastRow = sheet.getLastRow();
-  let matchRow = 0;
-  let windowStart = now;
-  let attempts = 0;
-
-  if (lastRow >= 2) {
-    const rows = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
-    for (let index = rows.length - 1; index >= 0; index -= 1) {
-      const row = rows[index];
-      const rowNumber = index + 2;
-      const startedAt = Number(row[1]);
-      if (row[0] === rateLimitKey) {
-        if (now - startedAt < BYPASS_RATE_LIMIT.windowMs) {
-          matchRow = rowNumber;
-          windowStart = startedAt;
-          attempts = Number(row[2]) || 0;
-        } else {
-          sheet.deleteRow(rowNumber);
-        }
-      } else if (now - startedAt >= BYPASS_RATE_LIMIT.windowMs) {
-        sheet.deleteRow(rowNumber);
-      }
-    }
-  }
-
-  if (attempts >= BYPASS_RATE_LIMIT.attempts) {
-    return { allowed: false };
-  }
-
-  attempts += 1;
-  const values = [[rateLimitKey, windowStart, attempts]];
-  if (matchRow) {
-    sheet.getRange(matchRow, 1, 1, 3).setValues(values);
-  } else {
-    sheet.appendRow(values[0]);
-  }
-  return { allowed: true };
 }
 
 function decideRegistration_(request) {
@@ -469,19 +417,6 @@ function ensureSchema_() {
     }
   });
 
-  let rateLimits = spreadsheet.getSheetByName("RateLimits");
-  if (!rateLimits) rateLimits = spreadsheet.insertSheet("RateLimits");
-  if (rateLimits.getLastRow() === 0) {
-    rateLimits.getRange(1, 1, 1, 3)
-      .setValues([["ipHash", "windowStartedAt", "attempts"]]);
-    rateLimits.setFrozenRows(1);
-  } else {
-    const headers = rateLimits.getRange(1, 1, 1, 3).getDisplayValues()[0];
-    if (headers[0] !== "ipHash" || headers[1] !== "windowStartedAt" ||
-        headers[2] !== "attempts") {
-      throw new Error("The RateLimits sheet headers do not match the required schema.");
-    }
-  }
 }
 
 function readConfig_() {
