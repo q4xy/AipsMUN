@@ -502,6 +502,12 @@
               <h3 class="committee-agenda font-formal">The Iranian Nuclear Question: Balancing Non-Proliferation, Sovereign Safeguards, and Regional Security</h3>
               <div class="committee-scope"><span class="agenda-heading">Scope</span><p>Address uranium enrichment levels, IAEA verification protocols, Resolution 2231 snapback disputes, and multilateral consensus under Chapter VII powers.</p></div>
             </div>
+            <div class="committee-availability" data-availability="UNSC" aria-live="polite" aria-busy="true">
+              <p class="availability-summary"><strong>UNSC</strong> <span data-availability-summary>Availability loading</span></p>
+              <div class="availability-progress" role="progressbar" aria-label="UNSC approved registrations" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-progress-bar></span></div>
+              <p class="availability-detail" data-availability-detail>Checking approved registrations…</p>
+              <span class="availability-status" data-availability-status>LOADING</span>
+            </div>
             <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('UNSC')">Open Committee Dossier</button>
           </article>
 
@@ -515,6 +521,12 @@
               <h3 class="committee-agenda font-formal">Bridging the Global Digital Divide: Ensuring Equitable Access to Technology, Information, and Economic Opportunities</h3>
               <div class="committee-scope"><span class="agenda-heading">Scope</span><p>Tackle compute monopolies, deployment of Modular Digital Public Infrastructure (DPI), data sovereignty, and non-debt financing frameworks.</p></div>
             </div>
+            <div class="committee-availability" data-availability="ECOSOC" aria-live="polite" aria-busy="true">
+              <p class="availability-summary"><strong>ECOSOC</strong> <span data-availability-summary>Availability loading</span></p>
+              <div class="availability-progress" role="progressbar" aria-label="ECOSOC approved registrations" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-progress-bar></span></div>
+              <p class="availability-detail" data-availability-detail>Checking approved registrations…</p>
+              <span class="availability-status" data-availability-status>LOADING</span>
+            </div>
             <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('ECOSOC')">Open Committee Dossier</button>
           </article>
 
@@ -527,6 +539,12 @@
               <span class="agenda-heading">Crisis Scenario</span>
               <h3 class="committee-agenda font-formal">Super El Niño: Ecological Catastrophe, Crop Failures, and Transboundary Resource Wars</h3>
               <div class="committee-scope"><span class="agenda-heading">Scope</span><p>A fast-paced executive war cabinet responding to real-time intelligence injections, militarized resource flashpoints, and portfolio backroom directives.</p></div>
+            </div>
+            <div class="committee-availability" data-availability="CCC" aria-live="polite" aria-busy="true">
+              <p class="availability-summary"><strong>CCC</strong> <span data-availability-summary>Availability loading</span></p>
+              <div class="availability-progress" role="progressbar" aria-label="CCC approved registrations" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-progress-bar></span></div>
+              <p class="availability-detail" data-availability-detail>Checking approved registrations…</p>
+              <span class="availability-status" data-availability-status>LOADING</span>
             </div>
             <button class="btn-outline-gold committee-dossier-button" type="button" onclick="openCouncilModal('CCC')">Open Committee Dossier</button>
           </article>
@@ -542,10 +560,22 @@
                 <section class="ipc-track">
                   <h3 class="ipc-track-title font-formal">Investigative Print Journalism (IPJ) <span aria-hidden="true">✍️</span></h3>
                   <p>Real-time bulletins, committee exposés, and rigorous press conferences under tight deadlines.</p>
+                  <div class="committee-availability" data-availability="IPJ" aria-live="polite" aria-busy="true">
+                    <p class="availability-summary"><strong>IPJ</strong> <span data-availability-summary>Availability loading</span></p>
+                    <div class="availability-progress" role="progressbar" aria-label="IPJ approved registrations" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-progress-bar></span></div>
+                    <p class="availability-detail" data-availability-detail>Checking approved registrations…</p>
+                    <span class="availability-status" data-availability-status>LOADING</span>
+                  </div>
                 </section>
                 <section class="ipc-track">
                   <h3 class="ipc-track-title font-formal">International Press Photography (IPP) <span aria-hidden="true">📷</span></h3>
                   <p>Candid visual storytelling using professional DSLR/Mirrorless cameras to capture the essence of diplomacy.</p>
+                  <div class="committee-availability" data-availability="IPP" aria-live="polite" aria-busy="true">
+                    <p class="availability-summary"><strong>IPP</strong> <span data-availability-summary>Availability loading</span></p>
+                    <div class="availability-progress" role="progressbar" aria-label="IPP approved registrations" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-progress-bar></span></div>
+                    <p class="availability-detail" data-availability-detail>Checking approved registrations…</p>
+                    <span class="availability-status" data-availability-status>LOADING</span>
+                  </div>
                 </section>
               </div>
             </div>
@@ -1298,9 +1328,58 @@
       });
     }
 
-    /* ==============================================================================
-       FIREBASE CONFIGURATION (BACKGROUND-GUIDE SETTINGS)
-       ============================================================================== */
+    /* Public committee data contains approved totals only. */
+    const availabilityCards = [...document.querySelectorAll("[data-availability]")];
+    async function refreshCommitteeAvailability() {
+      try {
+        const response = await fetch("/api/committee-availability", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) throw new Error(`Availability request failed (${response.status}).`);
+        const committees = await response.json();
+        const byCode = new Map(committees.map(committee => [committee.committee, committee]));
+
+        availabilityCards.forEach(card => {
+          const committee = byCode.get(card.dataset.availability);
+          if (!committee) throw new Error(`Availability is missing ${card.dataset.availability}.`);
+          const summary = card.querySelector("[data-availability-summary]");
+          const detail = card.querySelector("[data-availability-detail]");
+          const status = card.querySelector("[data-availability-status]");
+          const progress = card.querySelector('[role="progressbar"]');
+          const bar = card.querySelector("[data-progress-bar]");
+          summary.textContent = `${committee.approved}/${committee.capacity} Registered`;
+          detail.textContent = `${committee.available} Slots Available`;
+          status.textContent = committee.status;
+          status.dataset.state = committee.status.toLowerCase();
+          progress.setAttribute("aria-valuenow", String(committee.progress));
+          progress.setAttribute(
+            "aria-label",
+            `${card.dataset.availability}: ${committee.progress}% of approved capacity`
+          );
+          bar.style.width = `${committee.progress}%`;
+          card.setAttribute("aria-busy", "false");
+        });
+      } catch (error) {
+        console.error("Could not load public committee availability.", error);
+        availabilityCards.forEach(card => {
+          card.querySelector("[data-availability-summary]").textContent =
+            "Availability temporarily unavailable";
+          card.querySelector("[data-availability-detail]").textContent =
+            "Please try again shortly.";
+          card.querySelector("[data-availability-status]").textContent = "UNAVAILABLE";
+          card.querySelector("[role='progressbar']").setAttribute("aria-valuenow", "0");
+          card.querySelector("[data-progress-bar]").style.width = "0%";
+          card.setAttribute("aria-busy", "false");
+        });
+      }
+    }
+
+    refreshCommitteeAvailability();
+    window.setInterval(refreshCommitteeAvailability, 45000);
+
+    // Firebase configuration for background-guide settings.
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY",
       authDomain: "YOUR_PROJECT.firebaseapp.com",

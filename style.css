@@ -1275,3 +1275,85 @@ h1, h2, h3, h4, h5, h6, .font-formal {
   .conference-timeline::before { left: 61px; }
   .timeline-entry time span { font-size: 0.78rem; }
 }
+
+.committee-availability {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem 0.8rem;
+  margin: 0 1.2rem 1.15rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid rgba(212, 175, 55, 0.23);
+  border-radius: 4px;
+  background: linear-gradient(110deg, rgba(3, 7, 17, 0.76), rgba(15, 23, 42, 0.54));
+}
+
+.ipc-track .committee-availability {
+  margin: 0.8rem 0 0;
+}
+
+.availability-summary {
+  grid-column: 1 / -1;
+  color: #f0dfb5;
+  font-size: 0.79rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+}
+
+.availability-summary strong {
+  margin-right: 0.28rem;
+  color: var(--gold-bright);
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 0.9rem;
+}
+
+.availability-progress {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.availability-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold-foil);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
+  transition: width 300ms ease;
+}
+
+.availability-detail {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.availability-status {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  padding: 0.24rem 0.48rem;
+  border: 1px solid rgba(134, 239, 172, 0.25);
+  border-radius: 2px;
+  color: #a7f3c0;
+  font-size: 0.61rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.availability-status[data-state="full"] {
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #fca5a5;
+}
+
+@media (max-width: 620px) {
+  .committee-availability {
+    margin-right: 0.85rem;
+    margin-left: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .availability-progress span { transition: none; }
+}

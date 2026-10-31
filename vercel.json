@@ -1,4 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "rewrites": [
+    {
+      "source": "/aipsmun2026",
+      "destination": "/secretariat.html"
+    },
+    {
+      "source": "/aipsmun2026/",
+      "destination": "/secretariat.html"
+    }
+  ]
 }
