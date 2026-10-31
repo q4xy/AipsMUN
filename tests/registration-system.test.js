@@ -30,6 +30,7 @@ class FakeSheet {
   }
   setFrozenRows(count) { this.frozenRows = count; }
   appendRow(row) { this.rows.push(row.slice()); }
+  deleteRow(row) { this.rows.splice(row - 1, 1); }
   getRange(row, column, rowCount = 1, columnCount = 1) {
     return new FakeRange(this, row, column, rowCount, columnCount);
   }
@@ -274,4 +275,24 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
 
   records = harness.registrations();
   assert.equal(records.filter((record) => record.status === "APPROVED").length, 1);
+});
+
+test("bypass rate limiting is shared, lock-protected, and resets after its window", () => {
+  const harness = createHarness();
+  const key = "a".repeat(64);
+  const attempts = Array.from({ length: 6 }, () =>
+    harness.post("bypass-rate-limit", { rateLimitKey: key })
+  );
+  assert.deepEqual(attempts.map((result) => result.data.allowed), [
+    true, true, true, true, true, false
+  ]);
+  assert.equal(harness.getLockAcquisitions(), 6);
+  assert.equal(harness.context.SpreadsheetApp.getActive()
+    .getSheetByName("RateLimits").rows[1][0], key);
+
+  vm.runInContext(
+    'SpreadsheetApp.getActive().getSheetByName("RateLimits").getRange(2, 2).setValues([[Date.now() - 900001]])',
+    harness.context
+  );
+  assert.equal(harness.post("bypass-rate-limit", { rateLimitKey: key }).data.allowed, true);
 });

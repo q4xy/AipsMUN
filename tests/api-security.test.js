@@ -87,6 +87,94 @@ test("admin login issues a secure session cookie and logout clears it", () => {
   }
 });
 
+test("hidden access uses the shared session, persistent rate limit, and generic denial", async () => {
+  process.env.SECRETARIAT_BYPASS_CODE = "test-only-bypass-code-123456";
+  process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
+  process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
+  const originalFetch = global.fetch;
+  const auth = require("../api/auth");
+  let allowed = true;
+  global.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.action, "bypass-rate-limit");
+    assert.match(body.rateLimitKey, /^[0-9a-f]{64}$/);
+    assert.equal(body.rateLimitKey.includes("203.0.113.42"), false);
+    return {
+      ok: true,
+      json: async () => ({ ok: true, data: { allowed } })
+    };
+  };
+
+  const headers = {
+    origin: "https://aipsmun.vercel.app",
+    host: "aipsmun.vercel.app",
+    "content-type": "application/json"
+  };
+  try {
+    const success = createResponse();
+    await auth({
+      method: "POST",
+      ip: "203.0.113.42",
+      headers,
+      body: { action: "bypass-login", code: process.env.SECRETARIAT_BYPASS_CODE }
+    }, success);
+    assert.equal(success.statusCode, 200);
+    assert.match(success.headers["set-cookie"], /HttpOnly/);
+
+    const normalSessionCheck = createResponse();
+    auth({
+      method: "GET",
+      headers: { cookie: success.headers["set-cookie"].split(";")[0] }
+    }, normalSessionCheck);
+    assert.equal(normalSessionCheck.statusCode, 200);
+
+    const invalid = createResponse();
+    await auth({
+      method: "POST",
+      ip: "203.0.113.42",
+      headers,
+      body: { action: "bypass-login", code: "incorrect-test-code" }
+    }, invalid);
+    assert.equal(invalid.statusCode, 401);
+    assert.deepEqual(JSON.parse(invalid.body), { error: "Access code was not accepted." });
+    assert.equal(invalid.body.includes(process.env.SECRETARIAT_BYPASS_CODE), false);
+
+    delete process.env.SECRETARIAT_BYPASS_CODE;
+    const unconfigured = createResponse();
+    await auth({
+      method: "POST",
+      ip: "203.0.113.42",
+      headers,
+      body: { action: "bypass-login", code: "incorrect-test-code" }
+    }, unconfigured);
+    assert.equal(unconfigured.statusCode, invalid.statusCode);
+    assert.deepEqual(
+      JSON.parse(unconfigured.body),
+      JSON.parse(invalid.body)
+    );
+
+    allowed = false;
+    const limited = createResponse();
+    await auth({
+      method: "POST",
+      ip: "203.0.113.42",
+      headers,
+      body: { action: "bypass-login", code: "incorrect-test-code" }
+    }, limited);
+    assert.equal(limited.statusCode, invalid.statusCode);
+    assert.deepEqual(JSON.parse(limited.body), JSON.parse(invalid.body));
+
+    const page = require("node:fs").readFileSync(
+      require("node:path").join(__dirname, "..", "secretariat.html"),
+      "utf8"
+    );
+    assert.equal(page.includes("test-only-bypass-code"), false);
+  } finally {
+    global.fetch = originalFetch;
+    delete process.env.SECRETARIAT_BYPASS_CODE;
+  }
+});
+
 test("public availability endpoint returns only the approved aggregate allowlist", async () => {
   process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
   process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
