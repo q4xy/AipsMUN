@@ -220,6 +220,33 @@ test("website inline scripts and deployment configuration parse", () => {
   ));
 });
 
+test("dashboard controls are wired and search and committee filters are present", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  const requiredHandlers = [
+    /approve\.addEventListener\("click"/,
+    /reject\.addEventListener\("click"/,
+    /clearResponseBtn\.addEventListener\("click"/,
+    /clearSlotsBtn\.addEventListener\("click"/,
+    /restoreSlotsBtn\.addEventListener\("click"/,
+    /modalCloseBtn\.addEventListener\("click"/,
+    /modalCancelBtn\.addEventListener\("click"/,
+    /modalConfirmBtn\.addEventListener\("click"/,
+    /logoutButton"\)\.addEventListener\("click"/,
+    /statusTabs\.forEach\(tab => tab\.addEventListener\("click"/,
+    /queueSearch\.addEventListener\("input"/,
+    /committeeFilter\.addEventListener\("change"/
+  ];
+  requiredHandlers.forEach(handler => assert.match(script, handler));
+  assert.match(html, /id="queueSearch" type="search"/);
+  assert.match(html, /id="committeeFilter"/);
+  assert.match(html, /viewLink\.href = `\/delegate-response\.html\?id=/);
+  assert.match(stylesheet, /--bg-page:\s*#090909/i);
+  assert.match(stylesheet, /--bg-card:\s*#171717/i);
+  assert.match(stylesheet, /--bg-card-subtle:\s*#202020/i);
+});
+
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {
   const harness = createHarness();
   harness.setCapacity("UNSC", 1);

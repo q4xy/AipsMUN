@@ -249,6 +249,67 @@
       margin-bottom: 1.5rem;
     }
 
+    .response-header-card,
+    .question-card,
+    .response-loading,
+    .response-error {
+      border-color: #303030;
+      background: #171717;
+      color: #F5F5F5;
+      box-shadow: none;
+    }
+
+    .response-delegate-name,
+    .question-title,
+    .answer-text,
+    .response-loading h2,
+    .response-error h2 {
+      color: #F5F5F5;
+    }
+
+    .response-delegate-email,
+    .response-error p,
+    .response-meta-chip strong {
+      color: #B0B0B0;
+    }
+
+    .response-badges-row {
+      border-top-color: #303030;
+    }
+
+    .response-meta-chip {
+      border-color: #303030;
+      background: #202020;
+      color: #F5F5F5;
+    }
+
+    .response-status-badge,
+    .status-badge-pending,
+    .status-badge-approved,
+    .status-badge-rejected {
+      border: 1px solid #666666;
+      background: #303030;
+      color: #F5F5F5;
+    }
+
+    .response-print-btn {
+      border: 1px solid #F5F5F5;
+      background: #F5F5F5;
+      color: #090909;
+    }
+
+    .response-nav-link {
+      border-color: #404040;
+      background: #202020;
+      color: #F5F5F5;
+    }
+
+    .response-nav-link:hover {
+      border-color: #666666;
+      background: #303030;
+      color: #FFFFFF;
+    }
+
     /* Print styles */
     @media print {
       body.response-view-body {
@@ -295,7 +356,7 @@
     <div id="stateContainer">
       <div class="response-loading" id="loadingState">
         <h2>Loading Response Details...</h2>
-        <p style="color: #666666;">Retrieving delegate submission from secure backend.</p>
+        <p style="color: #B0B0B0;">Retrieving delegate submission from secure backend.</p>
       </div>
     </div>
   </div>

@@ -351,6 +351,7 @@ test("7. Clear Slots sets all 5 committees to 0 available, and Restore Slots cal
 test("8. Invalid capacity configurations and invalid IDs are rejected", () => {
   const harness = createHarness();
 
+  harness.post("clearSlots", { actor: "Admin" });
   // Negative capacity on restoreSlots must be rejected with 400
   const negative = harness.post("restoreSlots", {
     actor: "Admin",
@@ -358,6 +359,7 @@ test("8. Invalid capacity configurations and invalid IDs are rejected", () => {
   });
   assert.equal(negative.ok, false);
   assert.equal(negative.code, 400);
+  assert.ok(harness.post("availability").data.every(committee => committee.available === 0));
 
   // Invalid registration ID on clearResponse
   const badClearId = harness.post("clearResponse", { id: "not-a-uuid", actor: "Admin" });
@@ -488,6 +490,180 @@ test("10. Dashboard actions, getRegistration auth, and dedicated response page i
     assert.equal(backendCalls[1].action, "clearResponse");
     assert.equal(backendCalls[2].action, "clearSlots");
     assert.equal(backendCalls[3].action, "restoreSlots");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("authenticated dashboard APIs execute decisions and slot changes in Apps Script", async () => {
+  configureAuthentication();
+  process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
+  process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
+  const { createSession } = require("../lib/secretariat-security");
+  const decision = require("../api/registrations/[id]");
+  const registrationHandler = require("../api/registrations");
+  const availabilityHandler = require("../api/committee-availability");
+  const authHandler = require("../api/auth");
+  const originalFetch = global.fetch;
+  const harness = createHarness();
+  harness.setCapacity("UNSC", 1);
+  harness.submitRow(2);
+  harness.submitRow(3);
+  const [approvedRegistration, rejectedRegistration] = harness.registrations();
+  const sessionCookie = `aipsmun_session=${createSession()}`;
+  const headers = {
+    cookie: sessionCookie,
+    origin: "https://aipsmun.vercel.app",
+    host: "aipsmun.vercel.app",
+    "content-type": "application/json"
+  };
+  let backendRequests = 0;
+  global.fetch = async (_url, options) => {
+    backendRequests += 1;
+    const output = harness.context.doPost({
+      postData: { contents: options.body }
+    });
+    return { ok: true, json: async () => JSON.parse(output.getContent()) };
+  };
+
+  async function postDecision(id, body, requestHeaders = headers) {
+    const response = createResponse();
+    await decision({
+      method: "POST",
+      headers: requestHeaders,
+      query: { id },
+      body
+    }, response);
+    return response;
+  }
+
+  try {
+    const approved = await postDecision(approvedRegistration.id, { status: "APPROVED" });
+    assert.equal(approved.statusCode, 200);
+    assert.equal(JSON.parse(approved.body).registration.status, "APPROVED");
+    const approvedAfterDecision = harness.registrations().find(
+      registration => registration.id === approvedRegistration.id
+    );
+    assert.equal(approvedAfterDecision.approvedBy, "Secretariat Administrator");
+    assert.ok(approvedAfterDecision.approvedAt);
+    assert.equal(approvedAfterDecision.responses["Essay Answer"], "Detailed policy paper response 1");
+
+    const fullCommittee = await postDecision(rejectedRegistration.id, { status: "APPROVED" });
+    assert.equal(fullCommittee.statusCode, 409);
+    assert.match(JSON.parse(fullCommittee.body).error, /full/i);
+
+    const rejected = await postDecision(rejectedRegistration.id, { status: "REJECTED" });
+    assert.equal(rejected.statusCode, 200);
+    assert.equal(JSON.parse(rejected.body).registration.status, "REJECTED");
+    assert.ok(harness.registrations().find(
+      registration => registration.id === rejectedRegistration.id
+    ).rejectedAt);
+    assert.ok(harness.auditLog().some(entry => entry.action === "REJECT_REGISTRATION"));
+
+    const unauthorized = await postDecision(
+      approvedRegistration.id,
+      { status: "REJECTED" },
+      { origin: headers.origin, host: headers.host, "content-type": "application/json" }
+    );
+    assert.equal(unauthorized.statusCode, 401);
+
+    const clearSlots = createResponse();
+    await availabilityHandler({
+      method: "POST",
+      headers,
+      body: { action: "clearSlots" }
+    }, clearSlots);
+    assert.equal(clearSlots.statusCode, 200);
+    assert.equal(JSON.parse(clearSlots.body).registrationClosed, true);
+
+    const closedApproval = await postDecision(rejectedRegistration.id, { status: "APPROVED" });
+    assert.equal(closedApproval.statusCode, 409);
+    assert.equal(JSON.parse(closedApproval.body).error, "Registration is currently closed and all slots are locked.");
+    assert.equal(harness.registrations().find(
+      registration => registration.id === rejectedRegistration.id
+    ).status, "REJECTED");
+
+    const publicAvailability = createResponse();
+    await availabilityHandler({ method: "GET", headers: {} }, publicAvailability);
+    assert.equal(publicAvailability.statusCode, 200);
+    assert.equal(publicAvailability.headers["cache-control"], "no-store");
+    const closedCommittees = JSON.parse(publicAvailability.body);
+    assert.deepEqual(closedCommittees.map(committee => committee.available), [0, 0, 0, 0, 0]);
+    assert.equal(closedCommittees.find(committee => committee.committee === "UNSC").approved, 1);
+    const recordsAfterClearSlots = harness.registrations();
+    assert.equal(recordsAfterClearSlots.filter(
+      registration => registration.status === "APPROVED"
+    ).length, 1);
+    const approvedAfterClearSlots = recordsAfterClearSlots.find(
+      registration => registration.id === approvedRegistration.id
+    );
+    assert.equal(approvedAfterClearSlots.status, approvedAfterDecision.status);
+    assert.equal(approvedAfterClearSlots.approvedAt, approvedAfterDecision.approvedAt);
+    assert.equal(approvedAfterClearSlots.approvedBy, approvedAfterDecision.approvedBy);
+    assert.deepEqual(approvedAfterClearSlots.responses, approvedAfterDecision.responses);
+
+    const restored = createResponse();
+    await availabilityHandler({
+      method: "POST",
+      headers,
+      body: {
+        action: "restoreSlots",
+        capacities: { UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 10, IPP: 6 }
+      }
+    }, restored);
+    assert.equal(restored.statusCode, 200);
+    assert.equal(JSON.parse(restored.body).registrationClosed, false);
+
+    const reopenedAvailability = createResponse();
+    await availabilityHandler({ method: "GET", headers: {} }, reopenedAvailability);
+    assert.equal(JSON.parse(reopenedAvailability.body).find(
+      committee => committee.committee === "UNSC"
+    ).available, 19);
+
+    const clearResponse = createResponse();
+    await decision({
+      method: "POST",
+      headers,
+      query: { id: approvedRegistration.id },
+      body: { action: "clearResponse", registrationId: approvedRegistration.id }
+    }, clearResponse);
+    assert.equal(clearResponse.statusCode, 200);
+    const clearedRecord = harness.registrations().find(
+      registration => registration.id === approvedRegistration.id
+    );
+    assert.equal(clearedRecord.status, "APPROVED");
+    assert.equal(clearedRecord.responses["Essay Answer"], undefined);
+    assert.equal(clearedRecord.responses["Delegate name"], "Delegate One");
+    assert.equal(harness.registrations().find(
+      registration => registration.id === rejectedRegistration.id
+    ).responses["Essay Answer"], "Detailed policy paper response 2");
+
+    const viewResponse = createResponse();
+    await decision({
+      method: "GET",
+      headers: { cookie: sessionCookie },
+      query: { id: approvedRegistration.id }
+    }, viewResponse);
+    assert.equal(viewResponse.statusCode, 200);
+    assert.equal(JSON.parse(viewResponse.body).registration.id, approvedRegistration.id);
+
+    const logout = createResponse();
+    authHandler({
+      method: "POST",
+      headers,
+      body: { action: "logout" }
+    }, logout);
+    assert.equal(logout.statusCode, 200);
+    assert.match(logout.headers["set-cookie"], /Max-Age=0/);
+
+    const dashboard = createResponse();
+    await registrationHandler({
+      method: "GET",
+      headers: { cookie: sessionCookie },
+      query: { status: "ALL" }
+    }, dashboard);
+    assert.equal(dashboard.statusCode, 200);
+    assert.equal(backendRequests, 11);
   } finally {
     global.fetch = originalFetch;
   }

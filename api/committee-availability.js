@@ -19,7 +19,7 @@ const COMMITTEE_NAMES = {
 module.exports = async function committeeAvailability(request, response) {
   if (request.method === "GET") {
     response.setHeader("Content-Type", "application/json; charset=utf-8");
-    response.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=30");
+    response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     try {
       const data = await callRegistrationBackend("availability");
@@ -30,7 +30,9 @@ module.exports = async function committeeAvailability(request, response) {
             !Number.isInteger(entry.capacity) || entry.capacity < 0 ||
             !Number.isInteger(entry.approved) || entry.approved < 0 ||
             !Number.isInteger(entry.available) || entry.available < 0 ||
+            entry.available > entry.capacity ||
             !["OPEN", "FULL"].includes(entry.status) ||
+            entry.status !== (entry.available === 0 ? "FULL" : "OPEN") ||
             !Number.isInteger(entry.progress) || entry.progress < 0 ||
             entry.progress > 100)) {
         throw Object.assign(new Error("The registration backend returned invalid availability data."), {

@@ -210,6 +210,16 @@ function decideRegistration_(request) {
     registration.rejectedAt = now;
     registration.rejectedBy = actor;
   }
+  recordAuditLogEntry_({
+    timestamp: now,
+    actor: actor,
+    action: targetStatus === "APPROVED"
+      ? "APPROVE_REGISTRATION"
+      : targetStatus === "REJECTED" ? "REJECT_REGISTRATION" : "RESET_REGISTRATION_PENDING",
+    details: "Changed registration " + registration.id + " (" + registration.committee +
+      ") from " + registration.auditTrail[registration.auditTrail.length - 1].from +
+      " to " + targetStatus + "."
+  });
   return { registration: registration, unchanged: false };
 }
 
@@ -315,18 +325,22 @@ function restoreCommitteeSlots_(request) {
     throw backendError_(400, "Invalid administrator identity.");
   }
 
-  // Reopen availability in Config sheet
-  setConfigValue_("registrationClosed", "false");
+  const requestedCapacities = request.capacities || {};
+  const capacityEntries = Object.entries(requestedCapacities);
+  if (capacityEntries.some(function (entry) {
+    const committee = entry[0];
+    const capacity = Number(entry[1]);
+    return !Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, committee) ||
+      !Number.isInteger(capacity) || capacity !== DEFAULT_CAPACITIES[committee];
+  })) {
+    throw backendError_(400, "Restore Slots uses the configured committee capacities.");
+  }
 
-  // Restore configured capacities (UNSC 20, ECOSOC 20, CCC 20, IPJ 10, IPP 6)
-  const targetCapacities = Object.assign({}, DEFAULT_CAPACITIES, request.capacities || {});
+  // Restore the fixed committee capacities before reopening registration.
   Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
-    const val = Number(targetCapacities[committee]);
-    if (!Number.isInteger(val) || val < 0) {
-      throw backendError_(400, "Capacity for committee " + committee + " must be a non-negative integer.");
-    }
-    setConfigValue_("capacity." + committee, val);
+    setConfigValue_("capacity." + committee, DEFAULT_CAPACITIES[committee]);
   });
+  setConfigValue_("registrationClosed", "false");
 
   const now = new Date().toISOString();
   recordAuditLogEntry_({

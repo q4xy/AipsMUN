@@ -30,10 +30,13 @@ included in this repository.
    ECOSOC, CCC, IPJ, or IPP. The script recognizes common full committee names.
    Unrecognized/ambiguous values are retained as `UNASSIGNED` and cannot be
    approved until the form answer or mapping is corrected.
-7. Set each `capacity.UNSC`, `capacity.ECOSOC`, `capacity.CCC`, `capacity.IPJ`,
-   and `capacity.IPP` value in `Config` as needed. They start at 20, 20, 20, 10,
-   and 6. Restrict spreadsheet viewing and editing to the form owner and
-   authorized Secretariat administrators; do not enable public or link sharing.
+7. The configured capacities start at 20, 20, 20, 10, and 6. **Restore Slots**
+   reopens registration and resets those five capacities to those baselines;
+   available slots are calculated from the approved registrations. **Clear
+   Slots** sets the persistent `registrationClosed` setting without modifying
+   registrations or delegate responses. Restrict spreadsheet viewing and
+   editing to the form owner and authorized Secretariat administrators; do not
+   enable public or link sharing.
 
 ## 2. Deploy the Apps Script backend
 
