@@ -104,10 +104,9 @@ function createHarness() {
       getScriptProperties: () => ({ getProperty: () => "test-only-backend-token" })
     },
     Session: {
-      getEffectiveUser: () => ({ getEmail: () => "saravanan.dev77@gmail.com" })
+      getEffectiveUser: () => ({ getEmail: () => "saravanan.1968@zionschool.ac.in" })
     },
     GmailApp: {
-      getAliases: () => [],
       sendEmail: (...email) => sentEmails.push(email)
     },
     LockService: {

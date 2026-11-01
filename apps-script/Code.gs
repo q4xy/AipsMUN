@@ -41,13 +41,13 @@ const COMMITTEE_NAMES = {
   IPJ: "Investigative Print Journalism",
   IPP: "International Press Photography"
 };
-const NOTIFICATION_SENDER_EMAIL = "saravanan.dev77@gmail.com";
+const OFFICIAL_CONTACT_EMAIL = "saravanan.1968@zionschool.ac.in";
 const COUNTRY_MATRIX_COMMITTEES = ["ECOSOC", "UNSC", "CCC"];
 const DEFAULT_COUNTRY_MATRIX = {
   ECOSOC: [
     "South Africa", "Nigeria", "Kenya", "Egypt", "Rwanda", "Ethiopia", "India",
     "China", "Japan", "Singapore", "South Korea", "Indonesia", "Bangladesh",
-    "Saudi Arabia", "Brazil", "Mexico", "Colombia", "Argentina",
+    "Saudi Arabia", "Brazil", "Mexico", "Colombia", "Argentina", "North Korea",
     "United states of America", "Germany", "United Kingdom", "France", "Estonia",
     "Russian Federation", "Turkey"
   ],
@@ -106,19 +106,10 @@ function installRegistrationSync() {
 }
 
 function authorizeEmailNotifications() {
-  const activeEmail = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
-  const sender = NOTIFICATION_SENDER_EMAIL.toLowerCase();
-  const aliases = GmailApp.getAliases().map(function (alias) {
-    return String(alias).toLowerCase();
-  });
-  if (activeEmail !== sender && !aliases.includes(sender)) {
-    throw new Error(
-      "Authorize this script while signed in as " + NOTIFICATION_SENDER_EMAIL +
-      " or configure it as a verified Gmail send-as alias."
-    );
-  }
   GmailApp.getRemainingDailyQuota();
-  return "Email notifications authorized for " + NOTIFICATION_SENDER_EMAIL + ".";
+  const executingAccount = String(Session.getEffectiveUser().getEmail() || "").trim();
+  return "Gmail notification service authorized for the Apps Script execution account" +
+    (executingAccount ? " " + executingAccount : "") + ". Messages will use that account as sender.";
 }
 
 function onRegistrationFormSubmit(event) {
@@ -170,6 +161,8 @@ function dispatchRequest_(request) {
       return getRegistrationById_(request.id);
     case "decide":
       return decideRegistration_(request);
+    case "retryNotification":
+      return retryDecisionNotification_(request);
     case "removeRegistration":
       return removeRegistration_(request);
     case "auditLog":
@@ -177,6 +170,42 @@ function dispatchRequest_(request) {
     default:
       throw backendError_(400, "Unsupported backend action.");
   }
+}
+
+function retryDecisionNotification_(request) {
+  const registrationId = String(request.id || "");
+  const actor = String(request.actor || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(registrationId)) {
+    throw backendError_(400, "Invalid registration id.");
+  }
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const rows = readRegistrationRows_(sheet);
+  const index = rows.findIndex(function (registration) {
+    return registration.id === registrationId && !registration.deletedAt;
+  });
+  if (index < 0) throw backendError_(404, "Registration not found.");
+
+  const registration = rows[index];
+  if (!["APPROVED", "REJECTED"].includes(registration.status)) {
+    throw backendError_(409, "Only approved or rejected registrations have decision notifications.");
+  }
+  if (registration.notificationStatus !== "FAILED") {
+    throw backendError_(409, "Only failed email notifications can be retried.");
+  }
+
+  const timestamp = new Date().toISOString();
+  recordAuditLogEntry_({
+    timestamp: timestamp,
+    actor: actor,
+    action: "EMAIL_NOTIFICATION_RETRY",
+    details: "Retrying failed " + registration.status + " email notification for registration " +
+      registration.id + " (" + registration.committee + ")."
+  });
+  sendDecisionNotification_(sheet, index + 2, registration, registration.status, timestamp);
+  return { registration: registration, retried: true };
 }
 
 function decideRegistration_(request) {
@@ -353,25 +382,12 @@ function sendDecisionNotification_(sheet, row, registration, status, timestamp) 
   }
 
   let deliveryError = "";
+  const executingAccount = String(Session.getEffectiveUser().getEmail() || "").trim();
   try {
-    const effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
-    const aliases = GmailApp.getAliases().map(function (alias) {
-      return String(alias).toLowerCase();
-    });
-    const sender = NOTIFICATION_SENDER_EMAIL.toLowerCase();
     const options = {
       htmlBody: buildDecisionEmailHtml_(registration, status),
       name: "AIPS MUN 2026 Secretariat"
     };
-    if (effectiveEmail !== sender) {
-      if (!aliases.includes(sender)) {
-        throw new Error(
-          "The Apps Script must execute as " + NOTIFICATION_SENDER_EMAIL +
-          " or have that address configured as a verified Gmail send-as alias."
-        );
-      }
-      options.from = NOTIFICATION_SENDER_EMAIL;
-    }
 
     GmailApp.sendEmail(
       recipient,
@@ -392,8 +408,12 @@ function sendDecisionNotification_(sheet, row, registration, status, timestamp) 
     registration,
     status,
     registration.notificationStatus,
-    deliveryError || "Gmail accepted the send request for " + recipient +
-      "; recipient delivery is not confirmed",
+    deliveryError
+      ? deliveryError + (executingAccount ? " Apps Script execution account: " + executingAccount : "")
+      : "Gmail accepted the send request for " + recipient +
+        " from the Apps Script execution account" +
+        (executingAccount ? " " + executingAccount : "") +
+        "; recipient delivery is not confirmed",
     timestamp
   );
 }
@@ -446,7 +466,11 @@ function buildDecisionEmailText_(registration, status) {
       ? "We look forward to welcoming you to AIPS MUN 2026."
       : "We appreciate the time and effort you put into your application and wish you the very best.",
     "",
-    "AIPS MUN 2026 Secretariat"
+    "Saravanan",
+    "Chief Communication Officer & Web OPS",
+    "AIPS MUN 2026 Secretariat",
+    "Official Contact: " + OFFICIAL_CONTACT_EMAIL,
+    "Phone: +91 98408 57390"
   ].join("\n");
 }
 
@@ -493,7 +517,8 @@ function buildDecisionEmailHtml_(registration, status) {
     '</table>',
     '<p style="margin:0;color:#c5cad3;font-family:Arial,sans-serif;font-size:14px;line-height:1.8;">' + welcome + '</p>',
     '<div style="height:1px;background:#344052;margin:30px 0 18px;"></div>',
-    '<p style="margin:0;color:#8f99a9;font-family:Arial,sans-serif;font-size:11px;line-height:1.7;">With regards,<br><strong style="color:#d8bc78;">AIPS MUN 2026 Secretariat</strong><br>Official Delegate Notification</p>',
+    '<p style="margin:0 0 14px;color:#8f99a9;font-family:Arial,sans-serif;font-size:11px;line-height:1.7;">With regards,<br>Official Delegate Notification</p>',
+    emailSignatureHtml_("#d8bc78"),
     '</td></tr></table></td></tr></table></body></html>'
   ].join("");
 }
@@ -518,7 +543,11 @@ function buildAllocationConfirmationText_(registration) {
     "Registration ID: " + registration.id,
     "",
     "Regards,",
-    "AIPS MUN 2026 Secretariat"
+    "Saravanan",
+    "Chief Communication Officer & Web OPS",
+    "AIPS MUN 2026 Secretariat",
+    "Official Contact: " + OFFICIAL_CONTACT_EMAIL,
+    "Phone: +91 98408 57390"
   ].filter(Boolean).join("\n");
 }
 
@@ -557,9 +586,20 @@ function buildAllocationConfirmationHtml_(registration) {
     '<p style="margin:24px 0 8px;color:#b8c2bb;font-size:11px;letter-spacing:1.2px;">REGISTRATION ID</p>',
     '<p style="margin:0;color:#f6f5f0;font-family:monospace;font-size:13px;overflow-wrap:anywhere;">' + id + '</p>',
     '<div style="height:1px;background:#514629;margin:26px 0 18px;"></div>',
-    '<p style="margin:0;color:#aaa99f;font-size:12px;line-height:1.7;">Regards,<br><strong style="color:#d4bd81;">AIPS MUN 2026 Secretariat</strong></p>',
+    '<p style="margin:0 0 14px;color:#aaa99f;font-size:12px;line-height:1.7;">Regards,</p>',
+    emailSignatureHtml_("#d4bd81"),
     '</td></tr></table></td></tr></table></body></html>'
   ].join("");
+}
+
+function emailSignatureHtml_(accent) {
+  const email = escapeEmailHtml_(OFFICIAL_CONTACT_EMAIL);
+  return '<p style="margin:0;color:#aaa99f;font-family:Arial,sans-serif;font-size:12px;line-height:1.8;">' +
+    '<strong style="color:' + accent + ';">Saravanan</strong><br>' +
+    'Chief Communication Officer &amp; Web OPS<br>' +
+    'AIPS MUN 2026 Secretariat<br>' +
+    'Official Contact: <a href="mailto:' + email + '" style="color:' + accent + ';text-decoration:underline;">' + email + '</a><br>' +
+    'Phone: +91 98408 57390</p>';
 }
 
 function emailDetailRow_(label, value) {
@@ -1085,6 +1125,7 @@ function ensureSchema_() {
       config.appendRow([key, defaults[key]]);
     }
   });
+  ensureDefaultCountriesInConfig_();
   if (Number(configured["capacity.UNSC"]) === 20) {
     const configLastRow = config.getLastRow();
     const configRows = config.getRange(2, 1, configLastRow - 1, 2).getValues();
@@ -1103,6 +1144,36 @@ function ensureSchema_() {
     audit.setFrozenRows(1);
   }
 
+}
+
+function ensureDefaultCountriesInConfig_() {
+  const configSheet = SpreadsheetApp.getActive().getSheetByName("Config");
+  const configured = readConfig_();
+  const committee = "ECOSOC";
+  const key = "countryMatrix." + committee;
+  let countries;
+  try {
+    countries = JSON.parse(configured[key] || "[]");
+  } catch (error) {
+    throw new Error("Country matrix configuration is invalid for " + committee + ".");
+  }
+  if (!Array.isArray(countries)) {
+    throw new Error("Country matrix configuration is invalid for " + committee + ".");
+  }
+  if (countries.some(function (country) {
+    return country && country.country === "North Korea";
+  })) return;
+
+  const northKorea = defaultCountryMatrix_()[committee].find(function (country) {
+    return country.country === "North Korea";
+  });
+  countries.push(northKorea);
+  const rows = configSheet.getRange(2, 1, configSheet.getLastRow() - 1, 2).getValues();
+  const rowIndex = rows.findIndex(function (row) {
+    return String(row[0]) === key;
+  });
+  if (rowIndex < 0) throw new Error("Missing country matrix configuration for " + committee + ".");
+  configSheet.getRange(rowIndex + 2, 2).setValues([[JSON.stringify(countries)]]);
 }
 
 function readConfig_() {

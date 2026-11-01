@@ -105,10 +105,10 @@ function createHarness(options = {}) {
       getScriptProperties: () => ({ getProperty: () => "test-only-backend-token" })
     },
     Session: {
-      getEffectiveUser: () => ({ getEmail: () => options.effectiveEmail || "saravanan.dev77@gmail.com" })
+      getEffectiveUser: () => ({ getEmail: () => options.effectiveEmail || "saravanan.1968@zionschool.ac.in" })
     },
     GmailApp: {
-      getAliases: () => options.aliases || [],
+      getRemainingDailyQuota: () => 100,
       sendEmail: (...email) => {
         if (options.emailFailure) throw new Error(options.emailFailure);
         sentEmails.push(email);
@@ -199,7 +199,7 @@ test("country matrix matches workbook countries and preserves single- and dual-d
   const harness = createHarness();
   const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
   assert.deepEqual(matrix.map(item => [item.committee, item.countries.length]), [
-    ["ECOSOC", 25],
+    ["ECOSOC", 26],
     ["UNSC", 15],
     ["CCC", 20]
   ]);
@@ -208,7 +208,7 @@ test("country matrix matches workbook countries and preserves single- and dual-d
     [
       "South Africa", "Nigeria", "Kenya", "Egypt", "Rwanda", "Ethiopia", "India",
       "China", "Japan", "Singapore", "South Korea", "Indonesia", "Bangladesh",
-      "Saudi Arabia", "Brazil", "Mexico", "Colombia", "Argentina",
+      "Saudi Arabia", "Brazil", "Mexico", "Colombia", "Argentina", "North Korea",
       "United states of America", "Germany", "United Kingdom", "France", "Estonia",
       "Russian Federation", "Turkey"
     ]
@@ -248,6 +248,25 @@ test("country matrix matches workbook countries and preserves single- and dual-d
       country.slots.every(slot => slot.status === "AVAILABLE")
     )
   ));
+});
+
+test("North Korea is added to existing ECOSOC Config matrix without overwriting allocation states", () => {
+  const harness = createHarness();
+  const config = harness.sheets.get("Config");
+  const rowIndex = config.rows.findIndex(row => row[0] === "countryMatrix.ECOSOC");
+  const existingMatrix = JSON.parse(config.rows[rowIndex][1])
+    .filter(country => country.country !== "North Korea");
+  existingMatrix[0].slots[0].status = "RESERVED";
+  config.getRange(rowIndex + 1, 2).setValues([[JSON.stringify(existingMatrix)]]);
+
+  harness.context.ensureSchema_();
+  const savedMatrix = JSON.parse(config.rows[rowIndex][1]);
+  const view = harness.post("registrations", { status: "ALL" }).data.countryMatrix
+    .find(committee => committee.committee === "ECOSOC");
+  assert.equal(savedMatrix.filter(country => country.country === "North Korea").length, 1);
+  assert.equal(savedMatrix[0].slots[0].status, "RESERVED");
+  assert.equal(view.countries.find(country => country.country === "North Korea").status, "AVAILABLE");
+  assert.equal(view.countries[0].status, "RESERVED");
 });
 
 test("country allocation preserves reserved states and rejects reserved countries", () => {
@@ -347,7 +366,8 @@ test("legacy spreadsheet registration headers are upgraded without changing exis
 });
 
 test("approval notification sends one premium email and persists SENT", () => {
-  const harness = createHarness();
+  const executingAccount = "authorized-gmail-account@example.test";
+  const harness = createHarness({ effectiveEmail: executingAccount });
   harness.submitRow(2);
   const registration = harness.registrations()[0];
 
@@ -381,6 +401,8 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United states of america/);
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate A/);
+  assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nOfficial Contact: saravanan\.1968@zionschool\.ac\.in\nPhone: \+91 98408 57390$/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*mailto:saravanan\.1968@zionschool\.ac\.in[\s\S]*\+91 98408 57390/);
   assert.equal(approved.data.registration.committee, "UNSC");
   assert.equal(harness.registrations()[0].committee, "UNSC");
   assert.equal(harness.registrations()[0].allocatedCountry, "United states of america");
@@ -394,7 +416,7 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.ok(persisted.notificationAt);
   assert.match(
     harness.auditLog().find(entry => entry.action === "EMAIL_NOTIFICATION_SENT").details,
-    /delivery is not confirmed/
+    new RegExp("from the Apps Script execution account " + executingAccount + "; recipient delivery is not confirmed")
   );
 });
 
@@ -475,6 +497,8 @@ test("rejection notification sends one respectful email and repeated rejection d
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate One/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
+  assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nOfficial Contact: saravanan\.1968@zionschool\.ac\.in\nPhone: \+91 98408 57390$/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*mailto:saravanan\.1968@zionschool\.ac\.in[\s\S]*\+91 98408 57390/);
   assert.doesNotMatch(harness.sentEmails[0][3].htmlBody, /reason for rejection/i);
   assert.equal(harness.registrations()[0].notificationStatus, "SENT");
 });
@@ -567,8 +591,9 @@ test("email service failure preserves decision and records FAILED without a dupl
   ));
 });
 
-test("preferred sender mismatch is not spoofed and notification is marked failed", () => {
-  const harness = createHarness({ effectiveEmail: "another-account@example.test" });
+test("rejection notification uses the Apps Script execution account without a custom From", () => {
+  const executingAccount = "existing-gmail-account@example.test";
+  const harness = createHarness({ effectiveEmail: executingAccount });
   harness.submitRow(2);
   const registration = harness.registrations()[0];
 
@@ -579,9 +604,45 @@ test("preferred sender mismatch is not spoofed and notification is marked failed
   });
 
   assert.equal(result.data.registration.status, "REJECTED");
-  assert.equal(result.data.registration.notificationStatus, "FAILED");
-  assert.match(result.data.registration.notificationError, /must execute as saravanan\.dev77@gmail\.com/);
-  assert.equal(harness.sentEmails.length, 0);
+  assert.equal(result.data.registration.notificationStatus, "SENT");
+  assert.equal(harness.sentEmails.length, 1);
+  assert.equal(harness.sentEmails[0][3].from, undefined);
+  assert.match(
+    harness.auditLog().find(entry => entry.action === "EMAIL_NOTIFICATION_SENT").details,
+    new RegExp("from the Apps Script execution account " + executingAccount)
+  );
+});
+
+test("email authorization reports the effective Apps Script sender identity", () => {
+  const harness = createHarness({ effectiveEmail: "existing-gmail-account@example.test" });
+  assert.match(
+    harness.context.authorizeEmailNotifications(),
+    /existing-gmail-account@example\.test.*use that account as sender/
+  );
+});
+
+test("notification retry is restricted to failed approved or rejected decisions", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  assert.equal(harness.post("retryNotification", {
+    id: registration.id,
+    actor: "Admin"
+  }).code, 409);
+
+  harness.post("decide", {
+    id: registration.id,
+    status: "REJECTED",
+    actor: "Admin"
+  });
+  const alreadySent = harness.post("retryNotification", {
+    id: registration.id,
+    actor: "Admin"
+  });
+  assert.equal(alreadySent.ok, false);
+  assert.equal(alreadySent.code, 409);
+  assert.equal(harness.sentEmails.length, 1);
 });
 
 test("UNSC, ECOSOC, and CCC background guides are downloadable from public resources and dossiers", () => {
@@ -679,6 +740,9 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(script, /Registration date/);
   assert.match(script, /body: JSON\.stringify\(\{ action: "removeRegistration"/);
   assert.match(script, /makeElement\("button", "Remove Registration"/);
+  assert.match(script, /registration\.notificationStatus === "FAILED"/);
+  assert.match(script, /body: JSON\.stringify\(\{ action: "retryNotification" \}\)/);
+  assert.match(script, /retryEmail\.addEventListener\("click", \(\) => retryNotification/);
   assert.match(script, /findResponse\(responses, \/email\/i\)/);
   assert.doesNotMatch(script, /clearSlots|restoreSlots|clearResponse/);
   assert.match(html, /result\?\.deleted !== true/);

@@ -65,6 +65,20 @@ module.exports = async function registrationHandler(request, response) {
     }
   }
 
+  if (body.action === "retryNotification") {
+    try {
+      const result = await callRegistrationBackend("retryNotification", {
+        id,
+        actor: session.username
+      });
+      response.statusCode = 200;
+      return response.end(JSON.stringify(result));
+    } catch (error) {
+      response.statusCode = error.statusCode || 502;
+      return response.end(JSON.stringify({ error: error.message }));
+    }
+  }
+
   if (!["PENDING", "APPROVED", "REJECTED"].includes(body.status)) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "A valid registration and status are required." }));

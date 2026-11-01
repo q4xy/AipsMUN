@@ -55,20 +55,25 @@ included in this repository.
    The `Config` tab also stores `countryMatrix.ECOSOC`, `countryMatrix.UNSC`,
    and `countryMatrix.CCC` as JSON country/slot lists. `installRegistrationSync`
    initializes these values from the supplied workbook structure only when the
-   keys are absent; it does not overwrite later status or country edits.
+   keys are absent; it preserves later status or country edits. Schema
+   initialization also adds North Korea to an existing ECOSOC matrix if absent,
+   with one `Delegate` slot and `AVAILABLE` status, without changing other
+   configured countries or statuses.
    ECOSOC and CCC use one `Delegate` slot per country. UNSC uses separate
    `Delegate A` and `Delegate B` slots. Use `AVAILABLE`, `ALLOTTED`, or
    `RESERVED` for each slot status. Successful approvals are reflected as
    `ALLOTTED` from the saved registration record; Apps Script serializes
    allocation requests with the existing script lock and validates the current
    Config matrix before saving.
-8. For decision emails, sign in to Apps Script as `saravanan.dev77@gmail.com`
-   and run `authorizeEmailNotifications` once to grant Gmail sending permission.
-   The deployer must also be this account for the configured sender to match,
-   unless that address is configured as a verified Gmail send-as alias on the
-   executing account. The script will not spoof a From address: if neither
-   condition is met, it keeps the decision and records the notification as
-   failed.
+8. For decision emails, sign in to Apps Script as the account that is already
+   authorized to send Secretariat mail and run `authorizeEmailNotifications`
+   once to grant Gmail sending permission. Apps Script uses that execution
+   account as the actual sender: the code does not set a custom `From` address,
+   use SMTP, or authenticate as the official school contact
+   (`saravanan.1968@zionschool.ac.in`). That school address is included only as
+   the official contact in the email signature. Gmail sending errors are
+   surfaced and recorded as `FAILED`; the saved decision is preserved and can
+   be retried from the dashboard.
 
 Approval and rejection messages are sent only after a registration changes to
 that decision. Repeating an unchanged decision sends no second email. A later
@@ -76,8 +81,10 @@ change to a different decision sends the notification for that new transition.
 The `Registrations` sheet records the latest notification status, attempt
 timestamp, and error; the `AuditLog` records each send/skip/failure outcome.
 Missing or invalid addresses are marked `SKIPPED`. A Gmail failure is marked
-`FAILED` and does not undo the decision. There is no automatic retry; changing
-the decision to another status and then back is a new decision transition.
+`FAILED` and does not undo the decision. An administrator can retry a
+`FAILED` notification from the dashboard without changing the saved decision;
+each retry and its outcome are audited. Repeating an unchanged decision does
+not send another email.
 The approval message includes the final saved committee, country, and UNSC
 delegate slot when applicable, plus a plain-text alternative. A successful
 Gmail send call means Gmail accepted the message for sending, not that recipient
@@ -89,17 +96,27 @@ behalf.
 
 ## 2. Deploy the Apps Script backend
 
-In the bound Apps Script project, choose **Deploy → New deployment → Web app**:
+In the bound Apps Script project, choose **Deploy → Manage deployments**, edit
+the existing web app deployment to use the updated version, or create a new
+version of that deployment:
 
-- **Execute as:** `saravanan.dev77@gmail.com` (or an account with this address
-  configured as a verified Gmail send-as alias), which must have access to the
-  linked spreadsheet.
+- **Execute as:** The existing Google account authorized for Secretariat Gmail
+  sending and access to the linked spreadsheet. This account's email address
+  is the actual sender; it is not configured in the code and cannot be inferred
+  from this repository. Run `authorizeEmailNotifications` while signed in as
+  that account and approve the Gmail permission prompt.
 - **Who has access:** Anyone. The endpoint requires the high-entropy token on
   every request; Vercel sends it server-to-server and never returns it to a
   browser. Do not share the token.
 
 Deploy and copy the resulting HTTPS `/exec` URL. If the script is changed later,
 create a new version of the deployment so the existing URL serves the updates.
+Failed decision notifications can be retried from the dashboard with **Retry
+Email** after Gmail sending permission is granted to the executing account. This
+resends only the saved APPROVED/REJECTED notification after Gmail sending
+permission is granted to the executing account; it does not change the
+registration decision or its audit trail. The retry attempt and send outcome
+are recorded in `AuditLog`.
 
 ## 3. Configure Vercel
 

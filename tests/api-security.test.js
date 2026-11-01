@@ -165,7 +165,16 @@ test("authenticated dashboard loads registrations and submits individual decisio
           committees: [],
           registrations: [registration]
         }
-      : {
+      : request.action === "retryNotification"
+        ? {
+            registration: {
+              ...registration,
+              status: "REJECTED",
+              notificationStatus: "SENT"
+            },
+            retried: true
+          }
+        : {
           registration: {
             ...registration,
             status: request.status,
@@ -228,10 +237,26 @@ test("authenticated dashboard loads registrations and submits individual decisio
       }
     }
 
+    const retryResponse = createResponse();
+    await decision({
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        origin: "https://aipsmun.vercel.app",
+        host: "aipsmun.vercel.app",
+        "content-type": "application/json"
+      },
+      query: { id: registration.id },
+      body: { action: "retryNotification" }
+    }, retryResponse);
+    assert.equal(retryResponse.statusCode, 200);
+    assert.equal(JSON.parse(retryResponse.body).retried, true);
+
     assert.deepEqual(backendCalls.map(({ action, status, actor }) => [action, status, actor]), [
       ["registrations", "PENDING", undefined],
       ["decide", "APPROVED", "Secretariat Administrator"],
-      ["decide", "REJECTED", "Secretariat Administrator"]
+      ["decide", "REJECTED", "Secretariat Administrator"],
+      ["retryNotification", undefined, "Secretariat Administrator"]
     ]);
     assert.equal(backendCalls[1].committee, "ECOSOC");
     assert.equal(backendCalls[1].country, "India");
