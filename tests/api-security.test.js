@@ -237,20 +237,30 @@ test("authenticated dashboard loads registrations and submits individual decisio
       }
     }
 
-    const pressCommitteeApproval = createResponse();
-    await decision({
-      method: "POST",
-      headers: {
-        cookie: sessionCookie,
-        origin: "https://aipsmun.vercel.app",
-        host: "aipsmun.vercel.app",
-        "content-type": "application/json"
-      },
-      query: { id: registration.id },
-      body: { status: "APPROVED", committee: "IPJ" }
-    }, pressCommitteeApproval);
-    assert.equal(pressCommitteeApproval.statusCode, 200);
-    assert.equal(JSON.parse(pressCommitteeApproval.body).registration.committee, "IPJ");
+    for (const [status, committee] of [
+      ["APPROVED", "IPJ"],
+      ["APPROVED", "IPP"],
+      ["REJECTED", "IPJ"],
+      ["REJECTED", "IPP"]
+    ]) {
+      const result = createResponse();
+      await decision({
+        method: "POST",
+        headers: {
+          cookie: sessionCookie,
+          origin: "https://aipsmun.vercel.app",
+          host: "aipsmun.vercel.app",
+          "content-type": "application/json"
+        },
+        query: { id: registration.id },
+        body: { status, ...(status === "APPROVED" ? { committee } : {}) }
+      }, result);
+      assert.equal(result.statusCode, 200);
+      assert.equal(JSON.parse(result.body).registration.status, status);
+      if (status === "APPROVED") {
+        assert.equal(JSON.parse(result.body).registration.committee, committee);
+      }
+    }
 
     const retryResponse = createResponse();
     await decision({
@@ -272,15 +282,22 @@ test("authenticated dashboard loads registrations and submits individual decisio
       ["decide", "APPROVED", "Secretariat Administrator"],
       ["decide", "REJECTED", "Secretariat Administrator"],
       ["decide", "APPROVED", "Secretariat Administrator"],
+      ["decide", "APPROVED", "Secretariat Administrator"],
+      ["decide", "REJECTED", "Secretariat Administrator"],
+      ["decide", "REJECTED", "Secretariat Administrator"],
       ["retryNotification", undefined, "Secretariat Administrator"]
     ]);
     assert.equal(backendCalls[1].committee, "ECOSOC");
     assert.equal(backendCalls[1].country, "India");
     assert.equal(backendCalls[1].allocationSlot, "Delegate");
     assert.equal("committee" in backendCalls[2], false);
-    assert.equal(backendCalls[3].committee, "IPJ");
-    assert.equal("country" in backendCalls[3], false);
-    assert.equal("allocationSlot" in backendCalls[3], false);
+    for (const index of [3, 4]) {
+      assert.equal(backendCalls[index].committee, index === 3 ? "IPJ" : "IPP");
+      assert.equal("country" in backendCalls[index], false);
+      assert.equal("allocationSlot" in backendCalls[index], false);
+    }
+    assert.equal("committee" in backendCalls[5], false);
+    assert.equal("committee" in backendCalls[6], false);
   } finally {
     global.fetch = originalFetch;
   }

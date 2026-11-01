@@ -497,20 +497,29 @@ test("IPJ and IPP approvals use committee capacity without country allocations",
   assert.equal(harness.registrations()[2].status, "PENDING");
   assert.equal(harness.sentEmails.length, 2);
 
-  const rejected = harness.post("decide", {
-    id: registrations[3].id,
-    status: "REJECTED",
-    actor: "Secretariat Administrator"
-  });
-  assert.equal(rejected.data.registration.status, "REJECTED");
-  assert.equal(rejected.data.registration.rejectedBy, "Secretariat Administrator");
-  assert.ok(rejected.data.registration.rejectedAt);
-  assert.equal(rejected.data.registration.notificationStatus, "SENT");
-  assert.match(harness.sentEmails[2][3].htmlBody, /REJECTED/);
+  for (const [index, committee] of [[2, "IPJ"], [3, "IPP"]]) {
+    const rejected = harness.post("decide", {
+      id: registrations[index].id,
+      status: "REJECTED",
+      actor: "Secretariat Administrator"
+    });
+    assert.equal(rejected.data.registration.committee, committee);
+    assert.equal(rejected.data.registration.status, "REJECTED");
+    assert.equal(rejected.data.registration.rejectedBy, "Secretariat Administrator");
+    assert.ok(rejected.data.registration.rejectedAt);
+    assert.equal(rejected.data.registration.notificationStatus, "SENT");
+    assert.match(harness.sentEmails[index][3].htmlBody, /REJECTED/);
+    assert.ok(harness.auditLog().some(entry =>
+      entry.action === "REJECT_REGISTRATION" &&
+      entry.details.includes(registrations[index].id)
+    ));
+  }
 
   const availability = harness.post("availability").data;
   assert.equal(availability.find(item => item.committee === "IPJ").approved, 1);
   assert.equal(availability.find(item => item.committee === "IPP").approved, 1);
+  assert.equal(availability.find(item => item.committee === "IPJ").available, 0);
+  assert.equal(availability.find(item => item.committee === "IPP").available, 0);
   assert.equal(harness.post("registrations", { status: "ALL" }).data.countryMatrix.length, 3);
   assert.deepEqual(
     harness.post("registrations", { status: "ALL" }).data.countryMatrix.map(item => item.committee),
@@ -856,15 +865,19 @@ test("dashboard controls are wired and search and committee filters are present"
 test("approval popup presents the delegate's two actual preferences and requires one selection", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-  assert.match(script, /COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(registration\.committee\)[\s\S]*?decide\(registration, "APPROVED", false, registration\.committee\)[\s\S]*?openApprovalDialog\(registration\)/);
-  assert.match(script, /Approve this \$\{assignedCommittee\} registration\?/);
+  assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
+  assert.match(script, /reject\.addEventListener\("click", \(\) => decide\(registration, "REJECTED"\)\)/);
   assert.match(script, /getCommitteePreferences\(registration\.responses\)/);
   assert.match(script, /label: "1st Preference"/);
   assert.match(script, /label: "2nd Preference"/);
   assert.match(script, /makeElement\("strong", preference\.display\)/);
   assert.match(script, /radio\.type = "radio"/);
   assert.match(script, /modalConfirmBtn\.disabled = true/);
-  assert.match(script, /if \(!selectedCommittee \|\| !selectedCountry \|\| !selectedSlot\) return/);
+  assert.match(script, /const needsAllocation = committee =>\s*!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\)/);
+  assert.match(script, /allocationControls\.hidden = !requiresAllocation/);
+  assert.match(script, /modalConfirmBtn\.disabled = !selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && !\(selectedCountry && selectedSlot\)\)/);
+  assert.match(script, /if \(!selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && \(!selectedCountry \|\| !selectedSlot\)\)\) return/);
+  assert.match(script, /needsAllocation\(radio\.value\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === radio\.value\)/);
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
   assert.match(script, /fillSlotOptions\(country\)/);
   assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);
