@@ -833,6 +833,96 @@ body {
 .registration-link:not([aria-disabled="true"]):hover { box-shadow: 0 8px 34px rgba(243, 215, 138, 0.42); transform: translateY(-3px); }
 .registration-link:not([aria-disabled="true"]):active { transform: translateY(0) scale(0.985); }
 
+/* ========================================================
+   SCOPED PREMIUM MONOCHROME REDESIGN: PUBLIC REGISTRATION CARD
+   Strictly scoped to #register .portal-box ONLY
+   ======================================================== */
+#register .portal-box {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.07), transparent 60%),
+    linear-gradient(150deg, #161618, #0a0a0c 80%);
+  box-shadow: 0 35px 90px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+#register .portal-box:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+#register .portal-box::before {
+  background: radial-gradient(380px circle at var(--light-x, 50%) var(--light-y, 35%), rgba(255, 255, 255, 0.05), transparent 75%);
+}
+
+#register .portal-box::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.04), transparent);
+}
+
+#register .registration-emblem {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.09), rgba(12, 12, 14, 0.8) 75%);
+  box-shadow: 0 0 30px rgba(255, 255, 255, 0.05);
+}
+
+#register .registration-emblem img {
+  filter: grayscale(100%) brightness(1.2) contrast(1.05);
+}
+
+#register .registration-eyebrow {
+  color: #a1a1aa;
+  letter-spacing: 0.22em;
+  font-weight: 600;
+}
+
+#register .registration-heading {
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+#register .registration-copy {
+  color: #d4d4d8;
+}
+
+#register .registration-warning {
+  color: #a1a1aa;
+  font-size: 0.85rem;
+}
+
+#register .registration-description {
+  color: #71717a;
+}
+
+#register .portal-box .registration-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #09090b;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  box-shadow: 0 4px 20px rgba(255, 255, 255, 0.18);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#register .portal-box .registration-link:not([aria-disabled="true"]):hover {
+  background: #f4f4f5;
+  color: #000000;
+  box-shadow: 0 8px 32px rgba(255, 255, 255, 0.35);
+  transform: translateY(-2px);
+}
+
+#register .portal-box .registration-link:not([aria-disabled="true"]):active {
+  transform: translateY(0) scale(0.985);
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.15);
+}
+
 .committees-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(1rem, 2.3vw, 2rem);
