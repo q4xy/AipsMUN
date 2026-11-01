@@ -241,23 +241,30 @@ function decideRegistration_(request) {
         ![preferences.first, preferences.second].includes(selectedCommittee)) {
       throw backendError_(400, "Select one of this delegate's submitted committee preferences.");
     }
-    if (!COUNTRY_MATRIX_COMMITTEES.includes(selectedCommittee)) {
-      throw backendError_(409, "A country allocation matrix is not configured for this committee.");
-    }
-    finalCountry = String(request.country || "").trim();
-    finalSlot = String(request.allocationSlot || "").trim();
-    if (!finalCountry || !finalSlot) {
-      throw backendError_(400, "Select an available country and allocation slot.");
+    const usesCountryAllocation = COUNTRY_MATRIX_COMMITTEES.includes(selectedCommittee);
+    if (usesCountryAllocation) {
+      finalCountry = String(request.country || "").trim();
+      finalSlot = String(request.allocationSlot || "").trim();
+      if (!finalCountry || !finalSlot) {
+        throw backendError_(400, "Select an available country and allocation slot.");
+      }
+    } else if (!["IPJ", "IPP"].includes(selectedCommittee)) {
+      throw backendError_(409, "Country allocation is not configured for this committee.");
+    } else if (request.country || request.allocationSlot) {
+      throw backendError_(400, "IPJ and IPP approvals do not use country allocation.");
     }
     if (registration.status === "APPROVED") {
       if (registration.committee !== selectedCommittee ||
-          registration.allocatedCountry !== finalCountry ||
-          registration.allocationSlot !== finalSlot) {
+          (usesCountryAllocation &&
+            (registration.allocatedCountry !== finalCountry ||
+             registration.allocationSlot !== finalSlot))) {
         throw backendError_(409, "This registration is already approved with a different allocation.");
       }
       return { registration: registration, unchanged: true };
     }
-    validateCountryAllocation_(selectedCommittee, finalCountry, finalSlot, rows);
+    if (usesCountryAllocation) {
+      validateCountryAllocation_(selectedCommittee, finalCountry, finalSlot, rows);
+    }
     registration.committee = selectedCommittee;
     registration.allocatedCountry = finalCountry;
     registration.allocationSlot = finalSlot;
@@ -289,8 +296,9 @@ function decideRegistration_(request) {
     at: now,
     ...(targetStatus === "APPROVED" ? {
       committee: registration.committee,
-      country: finalCountry,
-      allocationSlot: finalSlot
+      ...(COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)
+        ? { country: finalCountry, allocationSlot: finalSlot }
+        : {})
     } : {})
   });
 
@@ -335,8 +343,10 @@ function decideRegistration_(request) {
       ") from " + registration.auditTrail[registration.auditTrail.length - 1].from +
       " to " + targetStatus +
       (targetStatus === "APPROVED"
-        ? " with final allocation " + registration.committee + " / " +
-          registration.allocatedCountry + " / " + registration.allocationSlot
+        ? (COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)
+          ? " with final allocation " + registration.committee + " / " +
+            registration.allocatedCountry + " / " + registration.allocationSlot
+          : " with final committee " + registration.committee)
         : "") +
       "."
   });
@@ -437,7 +447,10 @@ function recordNotificationAudit_(registration, decision, outcome, details, time
 }
 
 function buildDecisionEmailText_(registration, status) {
-  if (status === "APPROVED") return buildAllocationConfirmationText_(registration);
+  if (status === "APPROVED" &&
+      COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)) {
+    return buildAllocationConfirmationText_(registration);
+  }
   const name = delegateName_(registration);
   const committee = COMMITTEE_NAMES[registration.committee] || registration.committee;
   const heading = status === "APPROVED" ? "APPROVED" : "REJECTED";
@@ -469,13 +482,15 @@ function buildDecisionEmailText_(registration, status) {
     "Saravanan",
     "Chief Communication Officer & Web OPS",
     "AIPS MUN 2026 Secretariat",
-    "Official Contact: " + OFFICIAL_CONTACT_EMAIL,
-    "Phone: +91 98408 57390"
+    OFFICIAL_CONTACT_EMAIL
   ].join("\n");
 }
 
 function buildDecisionEmailHtml_(registration, status) {
-  if (status === "APPROVED") return buildAllocationConfirmationHtml_(registration);
+  if (status === "APPROVED" &&
+      COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)) {
+    return buildAllocationConfirmationHtml_(registration);
+  }
   const name = escapeEmailHtml_(delegateName_(registration));
   const committee = escapeEmailHtml_(
     COMMITTEE_NAMES[registration.committee] || registration.committee
@@ -546,8 +561,7 @@ function buildAllocationConfirmationText_(registration) {
     "Saravanan",
     "Chief Communication Officer & Web OPS",
     "AIPS MUN 2026 Secretariat",
-    "Official Contact: " + OFFICIAL_CONTACT_EMAIL,
-    "Phone: +91 98408 57390"
+    OFFICIAL_CONTACT_EMAIL
   ].filter(Boolean).join("\n");
 }
 
@@ -598,8 +612,7 @@ function emailSignatureHtml_(accent) {
     '<strong style="color:' + accent + ';">Saravanan</strong><br>' +
     'Chief Communication Officer &amp; Web OPS<br>' +
     'AIPS MUN 2026 Secretariat<br>' +
-    'Official Contact: <a href="mailto:' + email + '" style="color:' + accent + ';text-decoration:underline;">' + email + '</a><br>' +
-    'Phone: +91 98408 57390</p>';
+    '<a href="mailto:' + email + '" style="color:' + accent + ';text-decoration:underline;">' + email + '</a></p>';
 }
 
 function emailDetailRow_(label, value) {

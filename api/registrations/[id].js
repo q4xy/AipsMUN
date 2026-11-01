@@ -7,6 +7,8 @@ const {
   setPrivateHeaders
 } = require("../../lib/secretariat-security");
 
+const COMMITTEES_WITHOUT_COUNTRY_ALLOCATION = new Set(["IPJ", "IPP"]);
+
 module.exports = async function registrationHandler(request, response) {
   setPrivateHeaders(response);
   response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -83,24 +85,31 @@ module.exports = async function registrationHandler(request, response) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "A valid registration and status are required." }));
   }
-  if (body.status === "APPROVED" &&
-      (typeof body.committee !== "string" || !body.committee.trim())) {
+  const committee = typeof body.committee === "string" ? body.committee.trim() : "";
+  const usesCountryAllocation =
+    !COMMITTEES_WITHOUT_COUNTRY_ALLOCATION.has(committee.toUpperCase());
+  if (body.status === "APPROVED" && !committee) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Select one of the delegate's committee preferences." }));
   }
-  if (body.status === "APPROVED" &&
+  if (body.status === "APPROVED" && usesCountryAllocation &&
       (typeof body.country !== "string" || !body.country.trim() ||
        typeof body.allocationSlot !== "string" || !body.allocationSlot.trim())) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Select an available country and allocation slot." }));
+  }
+  if (body.status === "APPROVED" && !usesCountryAllocation &&
+      (body.country !== undefined || body.allocationSlot !== undefined)) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "IPJ and IPP approvals do not use country allocation." }));
   }
 
   try {
     const result = await callRegistrationBackend("decide", {
       id,
       status: body.status,
-      ...(body.status === "APPROVED" ? { committee: body.committee.trim() } : {}),
-      ...(body.status === "APPROVED" ? {
+      ...(body.status === "APPROVED" ? { committee } : {}),
+      ...(body.status === "APPROVED" && usesCountryAllocation ? {
         country: body.country.trim(),
         allocationSlot: body.allocationSlot.trim()
       } : {}),

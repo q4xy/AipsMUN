@@ -401,8 +401,10 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United states of america/);
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate A/);
-  assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nOfficial Contact: saravanan\.1968@zionschool\.ac\.in\nPhone: \+91 98408 57390$/);
-  assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*mailto:saravanan\.1968@zionschool\.ac\.in[\s\S]*\+91 98408 57390/);
+  assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nsaravanan\.1968@zionschool\.ac\.in$/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*<a href="mailto:saravanan\.1968@zionschool\.ac\.in"[^>]*>saravanan\.1968@zionschool\.ac\.in<\/a>/);
+  assert.doesNotMatch(harness.sentEmails[0][2], /Phone:|98408 57390/);
+  assert.doesNotMatch(harness.sentEmails[0][3].htmlBody, /Phone:|98408 57390/);
   assert.equal(approved.data.registration.committee, "UNSC");
   assert.equal(harness.registrations()[0].committee, "UNSC");
   assert.equal(harness.registrations()[0].allocatedCountry, "United states of america");
@@ -417,6 +419,102 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.match(
     harness.auditLog().find(entry => entry.action === "EMAIL_NOTIFICATION_SENT").details,
     new RegExp("from the Apps Script execution account " + executingAccount + "; recipient delivery is not confirmed")
+  );
+});
+
+test("IPJ and IPP approvals use committee capacity without country allocations", () => {
+  const harness = createHarness();
+  harness.setCapacity("IPJ", 1);
+  harness.setCapacity("IPP", 1);
+  [
+    ["six@example.test", "IPJ", "IPP", "Delegate Six"],
+    ["seven@example.test", "IPP", "IPJ", "Delegate Seven"],
+    ["eight@example.test", "IPJ", "UNSC", "Delegate Eight"],
+    ["nine@example.test", "IPP", "ECOSOC", "Delegate Nine"]
+  ].forEach(([email, first, second, name], index) => {
+    harness.formSheet.appendRow([
+      `2026-10-01 09:${String(index + 5).padStart(2, "0")}`,
+      email,
+      first,
+      second,
+      name
+    ]);
+  });
+  [7, 8, 9, 10].forEach(harness.submitRow);
+  const registrations = harness.registrations();
+
+  for (const [index, committee] of [[0, "IPJ"], [1, "IPP"]]) {
+    const result = harness.post("decide", {
+      id: registrations[index].id,
+      status: "APPROVED",
+      committee,
+      actor: "Secretariat Administrator"
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.data.registration.status, "APPROVED");
+    assert.equal(result.data.registration.committee, committee);
+    assert.equal(result.data.registration.allocatedCountry, "");
+    assert.equal(result.data.registration.allocationSlot, "");
+    assert.ok(result.data.registration.approvedAt);
+    assert.equal(result.data.registration.approvedBy, "Secretariat Administrator");
+    assert.equal(result.data.registration.auditTrail[0].committee, committee);
+    assert.equal("country" in result.data.registration.auditTrail[0], false);
+    assert.equal(result.data.registration.notificationStatus, "SENT");
+    const expectedCommittee = committee === "IPJ"
+      ? "Investigative Print Journalism"
+      : "International Press Photography";
+    assert.match(harness.sentEmails[index][2], /YOUR APPLICATION STATUS\nAPPROVED/);
+    assert.match(
+      harness.sentEmails[index][2],
+      new RegExp(`COMMITTEE ASSIGNMENT\\n${expectedCommittee}`)
+    );
+    assert.doesNotMatch(harness.sentEmails[index][2], /ALLOCATED COUNTRY|UNSC Role/);
+    assert.match(harness.sentEmails[index][3].htmlBody, /APPROVED/);
+    assert.match(harness.sentEmails[index][3].htmlBody, new RegExp(expectedCommittee));
+    assert.doesNotMatch(harness.sentEmails[index][3].htmlBody, /Allocated country|UNSC role/i);
+  }
+
+  const invalidAllocation = harness.post("decide", {
+    id: registrations[2].id,
+    status: "APPROVED",
+    committee: "IPJ",
+    country: "France",
+    allocationSlot: "Delegate",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(invalidAllocation.ok, false);
+  assert.equal(invalidAllocation.code, 400);
+  assert.equal(harness.registrations()[2].status, "PENDING");
+
+  const fullCommittee = harness.post("decide", {
+    id: registrations[2].id,
+    status: "APPROVED",
+    committee: "IPJ",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(fullCommittee.ok, false);
+  assert.equal(fullCommittee.code, 409);
+  assert.equal(harness.registrations()[2].status, "PENDING");
+  assert.equal(harness.sentEmails.length, 2);
+
+  const rejected = harness.post("decide", {
+    id: registrations[3].id,
+    status: "REJECTED",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(rejected.data.registration.status, "REJECTED");
+  assert.equal(rejected.data.registration.rejectedBy, "Secretariat Administrator");
+  assert.ok(rejected.data.registration.rejectedAt);
+  assert.equal(rejected.data.registration.notificationStatus, "SENT");
+  assert.match(harness.sentEmails[2][3].htmlBody, /REJECTED/);
+
+  const availability = harness.post("availability").data;
+  assert.equal(availability.find(item => item.committee === "IPJ").approved, 1);
+  assert.equal(availability.find(item => item.committee === "IPP").approved, 1);
+  assert.equal(harness.post("registrations", { status: "ALL" }).data.countryMatrix.length, 3);
+  assert.deepEqual(
+    harness.post("registrations", { status: "ALL" }).data.countryMatrix.map(item => item.committee),
+    ["ECOSOC", "UNSC", "CCC"]
   );
 });
 
@@ -497,8 +595,10 @@ test("rejection notification sends one respectful email and repeated rejection d
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate One/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
-  assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nOfficial Contact: saravanan\.1968@zionschool\.ac\.in\nPhone: \+91 98408 57390$/);
-  assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*mailto:saravanan\.1968@zionschool\.ac\.in[\s\S]*\+91 98408 57390/);
+  assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nsaravanan\.1968@zionschool\.ac\.in$/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*<a href="mailto:saravanan\.1968@zionschool\.ac\.in"[^>]*>saravanan\.1968@zionschool\.ac\.in<\/a>/);
+  assert.doesNotMatch(harness.sentEmails[0][2], /Phone:|98408 57390/);
+  assert.doesNotMatch(harness.sentEmails[0][3].htmlBody, /Phone:|98408 57390/);
   assert.doesNotMatch(harness.sentEmails[0][3].htmlBody, /reason for rejection/i);
   assert.equal(harness.registrations()[0].notificationStatus, "SENT");
 });
@@ -756,7 +856,8 @@ test("dashboard controls are wired and search and committee filters are present"
 test("approval popup presents the delegate's two actual preferences and requires one selection", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
-  assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
+  assert.match(script, /COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(registration\.committee\)[\s\S]*?decide\(registration, "APPROVED", false, registration\.committee\)[\s\S]*?openApprovalDialog\(registration\)/);
+  assert.match(script, /Approve this \$\{assignedCommittee\} registration\?/);
   assert.match(script, /getCommitteePreferences\(registration\.responses\)/);
   assert.match(script, /label: "1st Preference"/);
   assert.match(script, /label: "2nd Preference"/);

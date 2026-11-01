@@ -237,6 +237,21 @@ test("authenticated dashboard loads registrations and submits individual decisio
       }
     }
 
+    const pressCommitteeApproval = createResponse();
+    await decision({
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        origin: "https://aipsmun.vercel.app",
+        host: "aipsmun.vercel.app",
+        "content-type": "application/json"
+      },
+      query: { id: registration.id },
+      body: { status: "APPROVED", committee: "IPJ" }
+    }, pressCommitteeApproval);
+    assert.equal(pressCommitteeApproval.statusCode, 200);
+    assert.equal(JSON.parse(pressCommitteeApproval.body).registration.committee, "IPJ");
+
     const retryResponse = createResponse();
     await decision({
       method: "POST",
@@ -256,12 +271,16 @@ test("authenticated dashboard loads registrations and submits individual decisio
       ["registrations", "PENDING", undefined],
       ["decide", "APPROVED", "Secretariat Administrator"],
       ["decide", "REJECTED", "Secretariat Administrator"],
+      ["decide", "APPROVED", "Secretariat Administrator"],
       ["retryNotification", undefined, "Secretariat Administrator"]
     ]);
     assert.equal(backendCalls[1].committee, "ECOSOC");
     assert.equal(backendCalls[1].country, "India");
     assert.equal(backendCalls[1].allocationSlot, "Delegate");
     assert.equal("committee" in backendCalls[2], false);
+    assert.equal(backendCalls[3].committee, "IPJ");
+    assert.equal("country" in backendCalls[3], false);
+    assert.equal("allocationSlot" in backendCalls[3], false);
   } finally {
     global.fetch = originalFetch;
   }
