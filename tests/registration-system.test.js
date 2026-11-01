@@ -195,6 +195,137 @@ test("empty installation reports zero approved registrations and only aggregate 
   );
 });
 
+test("country matrix matches workbook countries and preserves single- and dual-delegate structures", () => {
+  const harness = createHarness();
+  const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
+  assert.deepEqual(matrix.map(item => [item.committee, item.countries.length]), [
+    ["ECOSOC", 25],
+    ["UNSC", 15],
+    ["CCC", 20]
+  ]);
+  assert.deepEqual(
+    matrix.find(item => item.committee === "ECOSOC").countries.map(item => item.country),
+    [
+      "South Africa", "Nigeria", "Kenya", "Egypt", "Rwanda", "Ethiopia", "India",
+      "China", "Japan", "Singapore", "South Korea", "Indonesia", "Bangladesh",
+      "Saudi Arabia", "Brazil", "Mexico", "Colombia", "Argentina",
+      "United states of America", "Germany", "United Kingdom", "France", "Estonia",
+      "Russian Federation", "Turkey"
+    ]
+  );
+  assert.deepEqual(
+    matrix.find(item => item.committee === "UNSC").countries.map(item => item.country),
+    [
+      "United states of america", "United kingdom", "France", "Russian Federation",
+      "China", "Iran", "Saudi Arabia", "Pakistan", "India", "Bahrain", "Egypt",
+      "Turkiye", "Japan", "Germany", "United arab emirates"
+    ]
+  );
+  assert.deepEqual(
+    matrix.find(item => item.committee === "UNSC").countries[0].slots.map(slot => slot.slot),
+    ["Delegate A", "Delegate B"]
+  );
+  assert.deepEqual(
+    matrix.find(item => item.committee === "ECOSOC").countries[0].slots.map(slot => slot.slot),
+    ["Delegate"]
+  );
+  assert.deepEqual(
+    matrix.find(item => item.committee === "CCC").countries[0].slots.map(slot => slot.slot),
+    ["Delegate"]
+  );
+  assert.deepEqual(
+    matrix.find(item => item.committee === "CCC").countries.map(item => item.country),
+    [
+      "United States", "China", "Russia", "United kingdom", "France", "India",
+      "Brazil", "Indonesia", "Thailand", "Australia", "South Africa", "Ethiopia",
+      "Egypt", "Somalia", "Kenya", "Iraq", "Gautemala", "Hondurus",
+      "El salvador", "Nicaragua"
+    ]
+  );
+  assert.ok(matrix.every(committee =>
+    committee.countries.every(country =>
+      country.status === "AVAILABLE" &&
+      country.slots.every(slot => slot.status === "AVAILABLE")
+    )
+  ));
+});
+
+test("country allocation preserves reserved states and rejects reserved countries", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const config = harness.sheets.get("Config");
+  const keyRow = config.rows.findIndex(row => row[0] === "countryMatrix.UNSC");
+  const matrix = JSON.parse(config.rows[keyRow][1]);
+  matrix[0].slots[0].status = "RESERVED";
+  config.getRange(keyRow + 1, 2).setValues([[JSON.stringify(matrix)]]);
+
+  const visible = harness.post("registrations", { status: "PENDING" }).data.countryMatrix;
+  const reserved = visible.find(item => item.committee === "UNSC").countries[0];
+  assert.equal(reserved.country, "United states of america");
+  assert.equal(reserved.slots[0].status, "RESERVED");
+  assert.equal(reserved.slots[1].status, "AVAILABLE");
+
+  const result = harness.post("decide", {
+    id: harness.registrations()[0].id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
+    actor: "Admin"
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 409);
+  assert.equal(harness.registrations()[0].status, "PENDING");
+});
+
+test("UNSC country can be allotted once to Delegate A and once to Delegate B, but not twice to one slot", () => {
+  const harness = createHarness();
+  [2, 3, 4].forEach(harness.submitRow);
+  const [first, second, third] = harness.registrations();
+
+  for (const [registration, allocationSlot] of [
+    [first, "Delegate A"],
+    [second, "Delegate B"]
+  ]) {
+    const result = harness.post("decide", {
+      id: registration.id,
+      status: "APPROVED",
+      committee: "UNSC",
+      country: "France",
+      allocationSlot,
+      actor: "Admin"
+    });
+    assert.equal(result.ok, true);
+  }
+
+  const repeatedSlot = harness.post("decide", {
+    id: third.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "France",
+    allocationSlot: "Delegate A",
+    actor: "Admin"
+  });
+  assert.equal(repeatedSlot.ok, false);
+  assert.equal(repeatedSlot.code, 409);
+  const country = harness.post("registrations", { status: "ALL" }).data.countryMatrix
+    .find(item => item.committee === "UNSC").countries.find(item => item.country === "France");
+  assert.deepEqual(country.slots.map(slot => slot.status), ["ALLOTTED", "ALLOTTED"]);
+});
+
+test("schema upgrade changes the legacy default UNSC capacity from 20 to 30", () => {
+  const harness = createHarness();
+  const config = harness.sheets.get("Config");
+  const unscCapacityRow = config.rows.findIndex(row => row[0] === "capacity.UNSC");
+  config.getRange(unscCapacityRow + 1, 2).setValues([[20]]);
+
+  harness.context.ensureSchema_();
+
+  assert.equal(config.rows[unscCapacityRow][1], 30);
+  assert.equal(harness.post("availability").data.find(item => item.committee === "UNSC").capacity, 30);
+  assert.equal(harness.post("availability").data.find(item => item.committee === "UNSC").available, 30);
+});
+
 test("legacy spreadsheet registration headers are upgraded without changing existing records", () => {
   const harness = createHarness();
   harness.submitRow(2);
@@ -209,6 +340,8 @@ test("legacy spreadsheet registration headers are upgraded without changing exis
   assert.equal(spreadsheet.rows[0][13], "notificationStatus");
   assert.equal(spreadsheet.rows[0][14], "notificationAt");
   assert.equal(spreadsheet.rows[0][15], "notificationError");
+  assert.equal(spreadsheet.rows[0][16], "allocatedCountry");
+  assert.equal(spreadsheet.rows[0][17], "allocationSlot");
   assert.equal(harness.registrations()[0].id, "00000000-0000-4000-8000-000000000001");
   assert.equal(harness.registrations()[0].responses["Delegate name"], "Delegate One");
 });
@@ -222,12 +355,16 @@ test("approval notification sends one premium email and persists SENT", () => {
     id: registration.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "Secretariat Administrator"
   });
   const repeated = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "Secretariat Administrator"
   });
 
@@ -237,11 +374,17 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.equal(repeated.data.unchanged, true);
   assert.equal(harness.sentEmails.length, 1);
   assert.equal(harness.sentEmails[0][0], "one@example.test");
-  assert.match(harness.sentEmails[0][1], /Registration Approved/);
-  assert.match(harness.sentEmails[0][3].htmlBody, /APPROVED/);
+  assert.match(harness.sentEmails[0][1], /Participation Confirmed/);
+  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: United states of america/);
+  assert.match(harness.sentEmails[0][2], /UNSC Role: Delegate A/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /CONFIRMED/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /United states of america/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Delegate A/);
   assert.equal(approved.data.registration.committee, "UNSC");
   assert.equal(harness.registrations()[0].committee, "UNSC");
+  assert.equal(harness.registrations()[0].allocatedCountry, "United states of america");
+  assert.equal(harness.registrations()[0].allocationSlot, "Delegate A");
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
   assert.equal(harness.sentEmails[0][3].name, "AIPS MUN 2026 Secretariat");
   assert.equal(harness.sentEmails[0][3].from, undefined);
@@ -249,6 +392,10 @@ test("approval notification sends one premium email and persists SENT", () => {
   const persisted = harness.registrations()[0];
   assert.equal(persisted.notificationStatus, "SENT");
   assert.ok(persisted.notificationAt);
+  assert.match(
+    harness.auditLog().find(entry => entry.action === "EMAIL_NOTIFICATION_SENT").details,
+    /delivery is not confirmed/
+  );
 });
 
 test("second submitted preference can be selected, saved, emailed, and listed only under its final committee", () => {
@@ -262,12 +409,16 @@ test("second submitted preference can be selected, saved, emailed, and listed on
     id: registration.id,
     status: "APPROVED",
     committee: "Economic and Social Council",
+    country: "India",
+    allocationSlot: "Delegate",
     actor: "Admin"
   });
 
   assert.equal(approved.ok, true);
   assert.equal(approved.data.registration.committee, "ECOSOC");
   assert.equal(harness.registrations()[0].committee, "ECOSOC");
+  assert.equal(harness.registrations()[0].allocatedCountry, "India");
+  assert.equal(harness.registrations()[0].allocationSlot, "Delegate");
   assert.equal(approved.data.registration.auditTrail[0].committee, "ECOSOC");
   assert.match(harness.sentEmails[0][3].htmlBody, /Economic and Social Council/);
   assert.equal(harness.post("availability").data.find(item => item.committee === "ECOSOC").approved, 1);
@@ -279,6 +430,8 @@ test("second submitted preference can be selected, saved, emailed, and listed on
     id: harness.registrations()[1].id,
     status: "APPROVED",
     committee: "ECOSOC",
+    country: "India",
+    allocationSlot: "Delegate",
     actor: "Admin"
   });
   assert.equal(capacityRejected.ok, false);
@@ -335,14 +488,18 @@ test("a genuine decision change sends the notification for the new status", () =
     harness.post("decide", {
       id: registration.id,
       status,
-      ...(status === "APPROVED" ? { committee: "ECOSOC" } : {}),
+      ...(status === "APPROVED" ? {
+        committee: "ECOSOC",
+        country: "India",
+        allocationSlot: "Delegate"
+      } : {}),
       actor: "Admin"
     });
   }
   assert.equal(harness.sentEmails.length, 3);
-  assert.match(harness.sentEmails[0][3].htmlBody, />APPROVED</);
+  assert.match(harness.sentEmails[0][3].htmlBody, /CONFIRMED/);
   assert.match(harness.sentEmails[1][3].htmlBody, />REJECTED</);
-  assert.match(harness.sentEmails[2][3].htmlBody, />APPROVED</);
+  assert.match(harness.sentEmails[2][3].htmlBody, /CONFIRMED/);
   assert.equal(harness.registrations()[0].notificationStatus, "SENT");
   assert.equal(harness.auditLog().filter(entry => entry.action === "EMAIL_NOTIFICATION_SENT").length, 3);
 });
@@ -362,6 +519,8 @@ test("invalid or missing delegate email is safely skipped and audited", () => {
       id: registration.id,
       status: "APPROVED",
       committee: "UNSC",
+      country: "United states of america",
+      allocationSlot: "Delegate A",
       actor: "Admin"
     });
     assert.equal(result.data.registration.status, "APPROVED");
@@ -382,12 +541,16 @@ test("email service failure preserves decision and records FAILED without a dupl
     id: registration.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "Admin"
   });
   const repeated = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "Admin"
   });
 
@@ -449,7 +612,10 @@ test("website inline scripts and deployment configuration parse", () => {
       assert.doesNotMatch(html, /<dialog|bypass-login|access code/i);
       assert.match(html, /AIPS MUN 2026 — SECRETARIAT/);
       assert.match(html, /className = "registrations-table"/);
-      assert.match(html, /\["Delegate", "Email", "Committee", "Submitted", "Status", "Details", "Actions"\]/);
+      assert.match(
+        html,
+        /\[\s*"Delegate",\s*"Email",\s*"Final Committee \/ Allocation",\s*"Submitted portfolio preferences",\s*"Submitted",\s*"Status",\s*"Details",\s*"Actions"\s*\]/
+      );
       assert.match(
         html,
         /hiddenAccessTrigger\.addEventListener\("click", async \(\) => \{\s*try \{\s*await requestJson\("\/api\/auth"\);\s*window\.location\.assign\(DASHBOARD_PATH\)/
@@ -528,11 +694,14 @@ test("approval popup presents the delegate's two actual preferences and requires
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
   assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
   assert.match(script, /getCommitteePreferences\(registration\.responses\)/);
-  assert.match(script, /label: index === 0 \? "1st Preference" : "2nd Preference"/);
+  assert.match(script, /label: "1st Preference"/);
+  assert.match(script, /label: "2nd Preference"/);
   assert.match(script, /makeElement\("strong", preference\.display\)/);
   assert.match(script, /radio\.type = "radio"/);
   assert.match(script, /modalConfirmBtn\.disabled = true/);
-  assert.match(script, /if \(!selectedCommittee\) return/);
+  assert.match(script, /if \(!selectedCommittee \|\| !selectedCountry \|\| !selectedSlot\) return/);
+  assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
+  assert.match(script, /fillSlotOptions\(country\)/);
   assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);
   const closeModal = script.match(/function closeModal\(\) \{([\s\S]*?)\n    \}/);
   assert.ok(closeModal);
@@ -563,6 +732,8 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
     id: unscFirst.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "secretariat"
   });
   assert.equal(firstApproval.ok, true);
@@ -574,6 +745,8 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
     id: unscFirst.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "secretariat"
   });
   assert.equal(duplicateApproval.data.unchanged, true);
@@ -583,6 +756,8 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
     id: unscSecond.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate B",
     actor: "secretariat"
   });
   assert.equal(full.ok, false);
@@ -611,12 +786,16 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
       id: cccFirst.id,
       status: "APPROVED",
       committee: "CCC",
+      country: "China",
+      allocationSlot: "Delegate",
       actor: "secretariat"
     })),
     Promise.resolve().then(() => harness.post("decide", {
       id: cccSecond.id,
       status: "APPROVED",
       committee: "CCC",
+      country: "China",
+      allocationSlot: "Delegate",
       actor: "secretariat"
     }))
   ]);

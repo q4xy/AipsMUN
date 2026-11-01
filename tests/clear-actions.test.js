@@ -195,6 +195,8 @@ test("slot mutation actions are decommissioned in Apps Script", () => {
     id: registration.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
     actor: "Admin"
   });
   assert.equal(approval.ok, true);
@@ -259,7 +261,14 @@ test("3. Remove Registration preserves status and source identity after refresh 
   const first = harness.registrations()[0];
 
   // Approve first
-  harness.post("decide", { id: first.id, status: "APPROVED", committee: "UNSC", actor: "Secretariat Admin" });
+  harness.post("decide", {
+    id: first.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
+    actor: "Secretariat Admin"
+  });
   const approved = harness.registrations()[0];
   assert.equal(approved.status, "APPROVED");
   assert.ok(approved.approvedAt);
@@ -292,13 +301,22 @@ test("removing an approved record releases its active committee capacity", () =>
   harness.submitRow(3);
   const [removed, next] = harness.registrations();
 
-  harness.post("decide", { id: removed.id, status: "APPROVED", committee: "UNSC", actor: "Admin" });
+  harness.post("decide", {
+    id: removed.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
+    actor: "Admin"
+  });
   harness.post("removeRegistration", { id: removed.id, actor: "Admin" });
 
   const approval = harness.post("decide", {
     id: next.id,
     status: "APPROVED",
     committee: "UNSC",
+    country: "United kingdom",
+    allocationSlot: "Delegate A",
     actor: "Admin"
   });
   assert.equal(approval.ok, true);
@@ -347,7 +365,14 @@ test("6. Concurrent operations do not corrupt data", async () => {
 
   await Promise.all([
     Promise.resolve().then(() => harness.post("removeRegistration", { id: r1.id, actor: "Admin 1" })),
-    Promise.resolve().then(() => harness.post("decide", { id: r2.id, status: "APPROVED", committee: "UNSC", actor: "Admin 2" })),
+    Promise.resolve().then(() => harness.post("decide", {
+      id: r2.id,
+      status: "APPROVED",
+      committee: "UNSC",
+      country: "United states of america",
+      allocationSlot: "Delegate A",
+      actor: "Admin 2"
+    })),
     Promise.resolve().then(() => harness.post("removeRegistration", { id: r3.id, actor: "Admin 3" }))
   ]);
 
@@ -490,14 +515,20 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
   }
 
   try {
-    const approved = await postDecision(approvedRegistration.id, { status: "APPROVED", committee: "UNSC" });
+    const approvalBody = {
+      status: "APPROVED",
+      committee: "UNSC",
+      country: "United states of america",
+      allocationSlot: "Delegate A"
+    };
+    const approved = await postDecision(approvedRegistration.id, approvalBody);
     assert.equal(approved.statusCode, 200);
-    const approvalBody = JSON.parse(approved.body);
-    assert.equal(approvalBody.registration.status, "APPROVED");
-    assert.equal(approvalBody.registration.notificationStatus, "SENT");
+    const approvalResult = JSON.parse(approved.body);
+    assert.equal(approvalResult.registration.status, "APPROVED");
+    assert.equal(approvalResult.registration.notificationStatus, "SENT");
     assert.equal(harness.sentEmails.length, 1);
     assert.equal(harness.sentEmails[0][0], "one@example.test");
-    const duplicateApproval = await postDecision(approvedRegistration.id, { status: "APPROVED", committee: "UNSC" });
+    const duplicateApproval = await postDecision(approvedRegistration.id, approvalBody);
     assert.equal(JSON.parse(duplicateApproval.body).unchanged, true);
     assert.equal(harness.sentEmails.length, 1);
     const approvedAfterDecision = harness.registrations().find(
@@ -507,7 +538,12 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
     assert.ok(approvedAfterDecision.approvedAt);
     assert.equal(approvedAfterDecision.responses["Essay Answer"], "Detailed policy paper response 1");
 
-    const fullCommittee = await postDecision(rejectedRegistration.id, { status: "APPROVED", committee: "UNSC" });
+    const fullCommittee = await postDecision(rejectedRegistration.id, {
+      status: "APPROVED",
+      committee: "UNSC",
+      country: "United kingdom",
+      allocationSlot: "Delegate A"
+    });
     assert.equal(fullCommittee.statusCode, 409);
     assert.match(JSON.parse(fullCommittee.body).error, /full/i);
 

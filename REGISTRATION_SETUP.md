@@ -34,8 +34,10 @@ included in this repository.
    committee-preference fields. The dashboard presents those submitted values
    for approval; Apps Script validates the selected preference and stores its
    normalized committee code in the existing `committee` registration field.
-   This final assignment drives capacity counts, committee lists, and approval
-   email content; the original Form Responses data remains unchanged.
+   The dashboard also displays any other portfolio-related answers present in
+   the response. This final assignment drives capacity counts, committee lists,
+   and approval email content; the original Form Responses data remains
+   unchanged.
 7. The configured capacities start at 30, 20, 20, 10, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
@@ -47,9 +49,19 @@ included in this repository.
    come from the authenticated `/api/committee-details` route. Restrict
    spreadsheet viewing and editing to the form owner and authorized Secretariat
    administrators; do not enable public or link sharing.
-   The UNSC capacity is 30. For an existing installation, set the `capacity.UNSC`
-   value in the `Config` sheet to `30`; existing customized capacity settings
-   are deliberately preserved by schema initialization.
+   The UNSC capacity is 30. On deployment, schema initialization migrates an
+   existing legacy default of `capacity.UNSC = 20` to `30`; any other configured
+   capacity value is preserved.
+   The `Config` tab also stores `countryMatrix.ECOSOC`, `countryMatrix.UNSC`,
+   and `countryMatrix.CCC` as JSON country/slot lists. `installRegistrationSync`
+   initializes these values from the supplied workbook structure only when the
+   keys are absent; it does not overwrite later status or country edits.
+   ECOSOC and CCC use one `Delegate` slot per country. UNSC uses separate
+   `Delegate A` and `Delegate B` slots. Use `AVAILABLE`, `ALLOTTED`, or
+   `RESERVED` for each slot status. Successful approvals are reflected as
+   `ALLOTTED` from the saved registration record; Apps Script serializes
+   allocation requests with the existing script lock and validates the current
+   Config matrix before saving.
 8. For decision emails, sign in to Apps Script as `saravanan.dev77@gmail.com`
    and run `authorizeEmailNotifications` once to grant Gmail sending permission.
    The deployer must also be this account for the configured sender to match,
@@ -66,6 +78,14 @@ timestamp, and error; the `AuditLog` records each send/skip/failure outcome.
 Missing or invalid addresses are marked `SKIPPED`. A Gmail failure is marked
 `FAILED` and does not undo the decision. There is no automatic retry; changing
 the decision to another status and then back is a new decision transition.
+The approval message includes the final saved committee, country, and UNSC
+delegate slot when applicable, plus a plain-text alternative. A successful
+Gmail send call means Gmail accepted the message for sending, not that recipient
+delivery was confirmed. Simple valid HTML and relevant text improve message
+quality but cannot guarantee inbox placement. For a custom sending domain, its
+owner must configure and maintain SPF, DKIM, and DMARC; this Gmail sender
+configuration does not let the project configure those records on the owner's
+behalf.
 
 ## 2. Deploy the Apps Script backend
 
@@ -116,7 +136,8 @@ Approval/rejection and status corrections are per-record operations; each
 operation is serialized, capacity-checked, and appended to that record’s audit
 trail before the update is returned. After an APPROVED or REJECTED change, the
 Apps Script sends a branded HTML notification and stores its result in the
-registration row.
+registration row. Approval is accepted only when the committee preference,
+country, and allocation slot are valid and available in the Config matrix.
 
 Before announcing registration as connected, verify a real form submission
 appears once as `PENDING`, the public endpoint contains only the five aggregate

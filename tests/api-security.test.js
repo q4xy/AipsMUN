@@ -203,7 +203,12 @@ test("authenticated dashboard loads registrations and submits individual decisio
     for (const status of ["APPROVED", "REJECTED"]) {
       const result = createResponse();
       const body = status === "APPROVED"
-        ? { status, committee: "ECOSOC" }
+        ? {
+            status,
+            committee: "ECOSOC",
+            country: "India",
+            allocationSlot: "Delegate"
+          }
         : { status };
       await decision({
         method: "POST",
@@ -229,6 +234,8 @@ test("authenticated dashboard loads registrations and submits individual decisio
       ["decide", "REJECTED", "Secretariat Administrator"]
     ]);
     assert.equal(backendCalls[1].committee, "ECOSOC");
+    assert.equal(backendCalls[1].country, "India");
+    assert.equal(backendCalls[1].allocationSlot, "Delegate");
     assert.equal("committee" in backendCalls[2], false);
   } finally {
     global.fetch = originalFetch;

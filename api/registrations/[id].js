@@ -74,12 +74,22 @@ module.exports = async function registrationHandler(request, response) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Select one of the delegate's committee preferences." }));
   }
+  if (body.status === "APPROVED" &&
+      (typeof body.country !== "string" || !body.country.trim() ||
+       typeof body.allocationSlot !== "string" || !body.allocationSlot.trim())) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Select an available country and allocation slot." }));
+  }
 
   try {
     const result = await callRegistrationBackend("decide", {
       id,
       status: body.status,
       ...(body.status === "APPROVED" ? { committee: body.committee.trim() } : {}),
+      ...(body.status === "APPROVED" ? {
+        country: body.country.trim(),
+        allocationSlot: body.allocationSlot.trim()
+      } : {}),
       actor: session.username
     });
     response.statusCode = 200;
