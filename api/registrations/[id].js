@@ -69,11 +69,17 @@ module.exports = async function registrationHandler(request, response) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "A valid registration and status are required." }));
   }
+  if (body.status === "APPROVED" &&
+      (typeof body.committee !== "string" || !body.committee.trim())) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Select one of the delegate's committee preferences." }));
+  }
 
   try {
     const result = await callRegistrationBackend("decide", {
       id,
       status: body.status,
+      ...(body.status === "APPROVED" ? { committee: body.committee.trim() } : {}),
       actor: session.username
     });
     response.statusCode = 200;

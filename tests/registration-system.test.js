@@ -72,12 +72,12 @@ function createHarness(options = {}) {
     }
   };
   const formSheet = new FakeSheet("Form Responses 1", 42, [
-    ["Timestamp", "Email Address", "Committee", "Delegate name"],
-    ["2026-10-01 09:00", "one@example.test", "UNSC", "Delegate One"],
-    ["2026-10-01 09:01", "two@example.test", "UNSC", "Delegate Two"],
-    ["2026-10-01 09:02", "three@example.test", "ECOSOC", "Delegate Three"],
-    ["2026-10-01 09:03", "four@example.test", "CCC", "Delegate Four"],
-    ["2026-10-01 09:04", "five@example.test", "CCC", "Delegate Five"]
+    ["Timestamp", "Email Address", "1st Committee Preference", "2nd Committee Preference", "Delegate name"],
+    ["2026-10-01 09:00", "one@example.test", "UNSC", "Economic and Social Council", "Delegate One"],
+    ["2026-10-01 09:01", "two@example.test", "UNSC", "Economic and Social Council", "Delegate Two"],
+    ["2026-10-01 09:02", "three@example.test", "ECOSOC", "UNSC", "Delegate Three"],
+    ["2026-10-01 09:03", "four@example.test", "CCC", "IPP", "Delegate Four"],
+    ["2026-10-01 09:04", "five@example.test", "CCC", "UNSC", "Delegate Five"]
   ]);
   sheets.set(formSheet.name, formSheet);
   let uuid = 0;
@@ -182,7 +182,7 @@ test("empty installation reports zero approved registrations and only aggregate 
       [committee, name, capacity, approved, available, status, progress]
     ),
     [
-      ["UNSC", "United Nations Security Council", 20, 0, 20, "OPEN", 0],
+      ["UNSC", "United Nations Security Council", 30, 0, 30, "OPEN", 0],
       ["ECOSOC", "Economic and Social Council", 20, 0, 20, "OPEN", 0],
       ["CCC", "Continuous Crisis Committee", 20, 0, 20, "OPEN", 0],
       ["IPJ", "Investigative Print Journalism", 10, 0, 10, "OPEN", 0],
@@ -221,11 +221,13 @@ test("approval notification sends one premium email and persists SENT", () => {
   const approved = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "Secretariat Administrator"
   });
   const repeated = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "Secretariat Administrator"
   });
 
@@ -238,6 +240,8 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.match(harness.sentEmails[0][1], /Registration Approved/);
   assert.match(harness.sentEmails[0][3].htmlBody, /APPROVED/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
+  assert.equal(approved.data.registration.committee, "UNSC");
+  assert.equal(harness.registrations()[0].committee, "UNSC");
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
   assert.equal(harness.sentEmails[0][3].name, "AIPS MUN 2026 Secretariat");
   assert.equal(harness.sentEmails[0][3].from, undefined);
@@ -245,6 +249,62 @@ test("approval notification sends one premium email and persists SENT", () => {
   const persisted = harness.registrations()[0];
   assert.equal(persisted.notificationStatus, "SENT");
   assert.ok(persisted.notificationAt);
+});
+
+test("second submitted preference can be selected, saved, emailed, and listed only under its final committee", () => {
+  const harness = createHarness();
+  harness.setCapacity("ECOSOC", 1);
+  harness.submitRow(2);
+  harness.submitRow(3);
+  const registration = harness.registrations()[0];
+
+  const approved = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    committee: "Economic and Social Council",
+    actor: "Admin"
+  });
+
+  assert.equal(approved.ok, true);
+  assert.equal(approved.data.registration.committee, "ECOSOC");
+  assert.equal(harness.registrations()[0].committee, "ECOSOC");
+  assert.equal(approved.data.registration.auditTrail[0].committee, "ECOSOC");
+  assert.match(harness.sentEmails[0][3].htmlBody, /Economic and Social Council/);
+  assert.equal(harness.post("availability").data.find(item => item.committee === "ECOSOC").approved, 1);
+  assert.equal(harness.post("availability").data.find(item => item.committee === "UNSC").approved, 0);
+  assert.equal(harness.post("committeeDetails", { committee: "ECOSOC" }).data.approved[0].id, registration.id);
+  assert.equal(harness.post("committeeDetails", { committee: "UNSC" }).data.approved.length, 0);
+
+  const capacityRejected = harness.post("decide", {
+    id: harness.registrations()[1].id,
+    status: "APPROVED",
+    committee: "ECOSOC",
+    actor: "Admin"
+  });
+  assert.equal(capacityRejected.ok, false);
+  assert.equal(capacityRejected.code, 409);
+  assert.equal(harness.registrations()[1].status, "PENDING");
+});
+
+test("approval rejects missing or unsubmitted committee preferences without changing the registration", () => {
+  for (const committee of [undefined, "CCC"]) {
+    const harness = createHarness();
+    harness.submitRow(2);
+    const registration = harness.registrations()[0];
+    const result = harness.post("decide", {
+      id: registration.id,
+      status: "APPROVED",
+      ...(committee ? { committee } : {}),
+      actor: "Admin"
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 400);
+    assert.match(result.error, /submitted committee preferences/i);
+    assert.equal(harness.registrations()[0].status, "PENDING");
+    assert.equal(harness.registrations()[0].committee, "UNSC");
+    assert.equal(harness.sentEmails.length, 0);
+  }
 });
 
 test("rejection notification sends one respectful email and repeated rejection does not resend", () => {
@@ -272,7 +332,12 @@ test("a genuine decision change sends the notification for the new status", () =
   const registration = harness.registrations()[0];
 
   for (const status of ["APPROVED", "REJECTED", "APPROVED"]) {
-    harness.post("decide", { id: registration.id, status, actor: "Admin" });
+    harness.post("decide", {
+      id: registration.id,
+      status,
+      ...(status === "APPROVED" ? { committee: "ECOSOC" } : {}),
+      actor: "Admin"
+    });
   }
   assert.equal(harness.sentEmails.length, 3);
   assert.match(harness.sentEmails[0][3].htmlBody, />APPROVED</);
@@ -296,6 +361,7 @@ test("invalid or missing delegate email is safely skipped and audited", () => {
     const result = harness.post("decide", {
       id: registration.id,
       status: "APPROVED",
+      committee: "UNSC",
       actor: "Admin"
     });
     assert.equal(result.data.registration.status, "APPROVED");
@@ -315,11 +381,13 @@ test("email service failure preserves decision and records FAILED without a dupl
   const result = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "Admin"
   });
   const repeated = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "Admin"
   });
 
@@ -353,13 +421,15 @@ test("preferred sender mismatch is not spoofed and notification is marked failed
   assert.equal(harness.sentEmails.length, 0);
 });
 
-test("ECOSOC and CCC background guides are downloadable from the public resources", () => {
+test("UNSC, ECOSOC, and CCC background guides are downloadable from public resources and dossiers", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /href="AIPS_MUN_2026_UNSC_Background_Guide_Double_Delegation\.pdf" download="AIPS MUN 2026 UNSC Background Guide\.pdf"/);
   assert.match(html, /href="ECOSOC%20Background%20Guide%20-%20Official%20Dossier%20\(2\)\.pdf" download="AIPS MUN 2026 ECOSOC Background Guide\.pdf"/);
   assert.match(html, /href="ccc\.pdf" download="AIPS MUN 2026 CCC Background Guide\.pdf"/);
-  assert.match(html, /committeeBackgroundGuides[\s\S]*?ECOSOC:[\s\S]*?CCC:/);
+  assert.match(html, /committeeBackgroundGuides[\s\S]*?UNSC:[\s\S]*?ECOSOC:[\s\S]*?CCC:/);
   assert.match(html, /downloadLink\.download = guide\.filename/);
   for (const filename of [
+    "AIPS_MUN_2026_UNSC_Background_Guide_Double_Delegation.pdf",
     "ECOSOC Background Guide - Official Dossier (2).pdf",
     "ccc.pdf"
   ]) {
@@ -453,6 +523,24 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(stylesheet, /rgba\(23,\s*23,\s*23,\s*0\./);
 });
 
+test("approval popup presents the delegate's two actual preferences and requires one selection", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
+  assert.match(script, /getCommitteePreferences\(registration\.responses\)/);
+  assert.match(script, /label: index === 0 \? "1st Preference" : "2nd Preference"/);
+  assert.match(script, /makeElement\("strong", preference\.display\)/);
+  assert.match(script, /radio\.type = "radio"/);
+  assert.match(script, /modalConfirmBtn\.disabled = true/);
+  assert.match(script, /if \(!selectedCommittee\) return/);
+  assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);
+  const closeModal = script.match(/function closeModal\(\) \{([\s\S]*?)\n    \}/);
+  assert.ok(closeModal);
+  assert.doesNotMatch(closeModal[1], /requestJson|decide\(/);
+  assert.match(script, /body: JSON\.stringify\(\{[\s\S]*?committee: assignedCommittee/);
+  assert.match(script, /result\.registration\.committee !== assignedCommittee/);
+});
+
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {
   const harness = createHarness();
   harness.setCapacity("UNSC", 1);
@@ -474,6 +562,7 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
   const firstApproval = harness.post("decide", {
     id: unscFirst.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "secretariat"
   });
   assert.equal(firstApproval.ok, true);
@@ -484,6 +573,7 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
   const duplicateApproval = harness.post("decide", {
     id: unscFirst.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "secretariat"
   });
   assert.equal(duplicateApproval.data.unchanged, true);
@@ -492,6 +582,7 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
   const full = harness.post("decide", {
     id: unscSecond.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "secretariat"
   });
   assert.equal(full.ok, false);
@@ -519,11 +610,13 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
     Promise.resolve().then(() => harness.post("decide", {
       id: cccFirst.id,
       status: "APPROVED",
+      committee: "CCC",
       actor: "secretariat"
     })),
     Promise.resolve().then(() => harness.post("decide", {
       id: cccSecond.id,
       status: "APPROVED",
+      committee: "CCC",
       actor: "secretariat"
     }))
   ]);

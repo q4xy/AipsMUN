@@ -72,11 +72,11 @@ function createHarness() {
     }
   };
   const formSheet = new FakeSheet("Form Responses 1", 42, [
-    ["Timestamp", "Email Address", "Committee", "Delegate name", "Phone Number", "Essay Answer"],
-    ["2026-10-01 09:00", "one@example.test", "UNSC", "Delegate One", "555-0101", "Detailed policy paper response 1"],
-    ["2026-10-01 09:01", "two@example.test", "UNSC", "Delegate Two", "555-0102", "Detailed policy paper response 2"],
-    ["2026-10-01 09:02", "three@example.test", "ECOSOC", "Delegate Three", "555-0103", "Detailed policy paper response 3"],
-    ["2026-10-01 09:03", "four@example.test", "CCC", "Delegate Four", "555-0104", "Detailed crisis response 4"]
+    ["Timestamp", "Email Address", "1st Committee Preference", "2nd Committee Preference", "Delegate name", "Phone Number", "Essay Answer"],
+    ["2026-10-01 09:00", "one@example.test", "UNSC", "ECOSOC", "Delegate One", "555-0101", "Detailed policy paper response 1"],
+    ["2026-10-01 09:01", "two@example.test", "UNSC", "CCC", "Delegate Two", "555-0102", "Detailed policy paper response 2"],
+    ["2026-10-01 09:02", "three@example.test", "ECOSOC", "UNSC", "Delegate Three", "555-0103", "Detailed policy paper response 3"],
+    ["2026-10-01 09:03", "four@example.test", "CCC", "IPP", "Delegate Four", "555-0104", "Detailed crisis response 4"]
   ]);
   sheets.set(formSheet.name, formSheet);
   let uuid = 0;
@@ -194,10 +194,11 @@ test("slot mutation actions are decommissioned in Apps Script", () => {
   const approval = harness.post("decide", {
     id: registration.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "Admin"
   });
   assert.equal(approval.ok, true);
-  assert.equal(harness.post("availability").data[0].available, 19);
+  assert.equal(harness.post("availability").data[0].available, 29);
 
   for (const action of ["clearSlots", "restoreSlots"]) {
     const result = harness.post(action, { actor: "Admin" });
@@ -248,7 +249,7 @@ test("2. Remove Registration removes only the selected active record", () => {
   assert.equal(afterSecond.responses["Essay Answer"], "Detailed policy paper response 2");
   assert.equal(afterSecond.responses["Phone Number"], "555-0102");
   assert.equal(afterSecond.responses["Delegate name"], "Delegate Two");
-  assert.equal(harness.formSheet.rows[1][5], "Detailed policy paper response 1");
+  assert.equal(harness.formSheet.rows[1][6], "Detailed policy paper response 1");
 });
 
 // 3. Soft deletion preserves the decision and the record for sync deduplication
@@ -258,7 +259,7 @@ test("3. Remove Registration preserves status and source identity after refresh 
   const first = harness.registrations()[0];
 
   // Approve first
-  harness.post("decide", { id: first.id, status: "APPROVED", actor: "Secretariat Admin" });
+  harness.post("decide", { id: first.id, status: "APPROVED", committee: "UNSC", actor: "Secretariat Admin" });
   const approved = harness.registrations()[0];
   assert.equal(approved.status, "APPROVED");
   assert.ok(approved.approvedAt);
@@ -291,12 +292,13 @@ test("removing an approved record releases its active committee capacity", () =>
   harness.submitRow(3);
   const [removed, next] = harness.registrations();
 
-  harness.post("decide", { id: removed.id, status: "APPROVED", actor: "Admin" });
+  harness.post("decide", { id: removed.id, status: "APPROVED", committee: "UNSC", actor: "Admin" });
   harness.post("removeRegistration", { id: removed.id, actor: "Admin" });
 
   const approval = harness.post("decide", {
     id: next.id,
     status: "APPROVED",
+    committee: "UNSC",
     actor: "Admin"
   });
   assert.equal(approval.ok, true);
@@ -345,7 +347,7 @@ test("6. Concurrent operations do not corrupt data", async () => {
 
   await Promise.all([
     Promise.resolve().then(() => harness.post("removeRegistration", { id: r1.id, actor: "Admin 1" })),
-    Promise.resolve().then(() => harness.post("decide", { id: r2.id, status: "APPROVED", actor: "Admin 2" })),
+    Promise.resolve().then(() => harness.post("decide", { id: r2.id, status: "APPROVED", committee: "UNSC", actor: "Admin 2" })),
     Promise.resolve().then(() => harness.post("removeRegistration", { id: r3.id, actor: "Admin 3" }))
   ]);
 
@@ -488,14 +490,14 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
   }
 
   try {
-    const approved = await postDecision(approvedRegistration.id, { status: "APPROVED" });
+    const approved = await postDecision(approvedRegistration.id, { status: "APPROVED", committee: "UNSC" });
     assert.equal(approved.statusCode, 200);
     const approvalBody = JSON.parse(approved.body);
     assert.equal(approvalBody.registration.status, "APPROVED");
     assert.equal(approvalBody.registration.notificationStatus, "SENT");
     assert.equal(harness.sentEmails.length, 1);
     assert.equal(harness.sentEmails[0][0], "one@example.test");
-    const duplicateApproval = await postDecision(approvedRegistration.id, { status: "APPROVED" });
+    const duplicateApproval = await postDecision(approvedRegistration.id, { status: "APPROVED", committee: "UNSC" });
     assert.equal(JSON.parse(duplicateApproval.body).unchanged, true);
     assert.equal(harness.sentEmails.length, 1);
     const approvedAfterDecision = harness.registrations().find(
@@ -505,7 +507,7 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
     assert.ok(approvedAfterDecision.approvedAt);
     assert.equal(approvedAfterDecision.responses["Essay Answer"], "Detailed policy paper response 1");
 
-    const fullCommittee = await postDecision(rejectedRegistration.id, { status: "APPROVED" });
+    const fullCommittee = await postDecision(rejectedRegistration.id, { status: "APPROVED", committee: "UNSC" });
     assert.equal(fullCommittee.statusCode, 409);
     assert.match(JSON.parse(fullCommittee.body).error, /full/i);
 
@@ -606,7 +608,7 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
     assert.equal(harness.registrations().find(
       registration => registration.id === rejectedRegistration.id
     ).responses["Essay Answer"], "Detailed policy paper response 2");
-    assert.equal(harness.formSheet.rows[1][5], "Detailed policy paper response 1");
+    assert.equal(harness.formSheet.rows[1][6], "Detailed policy paper response 1");
 
     const refreshedDashboard = createResponse();
     await registrationHandler({

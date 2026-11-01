@@ -166,7 +166,11 @@ test("authenticated dashboard loads registrations and submits individual decisio
           registrations: [registration]
         }
       : {
-          registration: { ...registration, status: request.status },
+          registration: {
+            ...registration,
+            status: request.status,
+            ...(request.committee ? { committee: request.committee } : {})
+          },
           unchanged: false
         };
     return { ok: true, json: async () => ({ ok: true, data }) };
@@ -182,8 +186,25 @@ test("authenticated dashboard loads registrations and submits individual decisio
     assert.equal(loaded.statusCode, 200);
     assert.equal(JSON.parse(loaded.body).registrations[0].responses["Delegate name"], "Delegate Example");
 
+    const missingCommittee = createResponse();
+    await decision({
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        origin: "https://aipsmun.vercel.app",
+        host: "aipsmun.vercel.app",
+        "content-type": "application/json"
+      },
+      query: { id: registration.id },
+      body: { status: "APPROVED" }
+    }, missingCommittee);
+    assert.equal(missingCommittee.statusCode, 400);
+
     for (const status of ["APPROVED", "REJECTED"]) {
       const result = createResponse();
+      const body = status === "APPROVED"
+        ? { status, committee: "ECOSOC" }
+        : { status };
       await decision({
         method: "POST",
         headers: {
@@ -193,10 +214,13 @@ test("authenticated dashboard loads registrations and submits individual decisio
           "content-type": "application/json"
         },
         query: { id: registration.id },
-        body: { status }
+        body
       }, result);
       assert.equal(result.statusCode, 200);
       assert.equal(JSON.parse(result.body).registration.status, status);
+      if (status === "APPROVED") {
+        assert.equal(JSON.parse(result.body).registration.committee, "ECOSOC");
+      }
     }
 
     assert.deepEqual(backendCalls.map(({ action, status, actor }) => [action, status, actor]), [
@@ -204,6 +228,8 @@ test("authenticated dashboard loads registrations and submits individual decisio
       ["decide", "APPROVED", "Secretariat Administrator"],
       ["decide", "REJECTED", "Secretariat Administrator"]
     ]);
+    assert.equal(backendCalls[1].committee, "ECOSOC");
+    assert.equal("committee" in backendCalls[2], false);
   } finally {
     global.fetch = originalFetch;
   }
@@ -222,7 +248,7 @@ test("public availability endpoint returns only the approved aggregate allowlist
       json: async () => ({
         ok: true,
         data: [
-          { committee: "UNSC", name: "United Nations Security Council", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0, delegates: ["private"] },
+          { committee: "UNSC", name: "United Nations Security Council", capacity: 30, approved: 0, available: 30, status: "OPEN", progress: 0, delegates: ["private"] },
           { committee: "ECOSOC", name: "Economic and Social Council", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
           { committee: "CCC", name: "Continuous Crisis Committee", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
           { committee: "IPJ", name: "Investigative Print Journalism", capacity: 10, approved: 0, available: 10, status: "OPEN", progress: 0 },

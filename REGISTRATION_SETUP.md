@@ -30,7 +30,13 @@ included in this repository.
    ECOSOC, CCC, IPJ, or IPP. The script recognizes common full committee names.
    Unrecognized/ambiguous values are retained as `UNASSIGNED` and cannot be
    approved until the form answer or mapping is corrected.
-7. The configured capacities start at 20, 20, 20, 10, and 6; available slots
+   The existing response must also retain distinguishable first and second
+   committee-preference fields. The dashboard presents those submitted values
+   for approval; Apps Script validates the selected preference and stores its
+   normalized committee code in the existing `committee` registration field.
+   This final assignment drives capacity counts, committee lists, and approval
+   email content; the original Form Responses data remains unchanged.
+7. The configured capacities start at 30, 20, 20, 10, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
    the selected registration from active Secretariat views using deletion
@@ -41,6 +47,9 @@ included in this repository.
    come from the authenticated `/api/committee-details` route. Restrict
    spreadsheet viewing and editing to the form owner and authorized Secretariat
    administrators; do not enable public or link sharing.
+   The UNSC capacity is 30. For an existing installation, set the `capacity.UNSC`
+   value in the `Config` sheet to `30`; existing customized capacity settings
+   are deliberately preserved by schema initialization.
 8. For decision emails, sign in to Apps Script as `saravanan.dev77@gmail.com`
    and run `authorizeEmailNotifications` once to grant Gmail sending permission.
    The deployer must also be this account for the configured sender to match,

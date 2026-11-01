@@ -25,7 +25,7 @@ const AUDIT_HEADERS = [
 ];
 
 const DEFAULT_CAPACITIES = {
-  UNSC: 20,
+  UNSC: 30,
   ECOSOC: 20,
   CCC: 20,
   IPJ: 10,
@@ -158,6 +158,7 @@ function decideRegistration_(request) {
   const targetStatus = request.status;
   const registrationId = String(request.id || "");
   const actor = String(request.actor || "").trim();
+  const requestedCommittee = String(request.committee || "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(registrationId)) {
     throw backendError_(400, "Invalid registration id.");
   }
@@ -176,7 +177,22 @@ function decideRegistration_(request) {
   if (index < 0) throw backendError_(404, "Registration not found.");
 
   const registration = rows[index];
-  if (!Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, registration.committee)) {
+  if (targetStatus === "APPROVED") {
+    const selectedCommittee = normalizeCommittee_(requestedCommittee);
+    const preferences = committeePreferencesFromResponse_(registration.responses);
+    if (!selectedCommittee ||
+        !Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, selectedCommittee) ||
+        ![preferences.first, preferences.second].includes(selectedCommittee)) {
+      throw backendError_(400, "Select one of this delegate's submitted committee preferences.");
+    }
+    if (registration.status === "APPROVED") {
+      if (registration.committee !== selectedCommittee) {
+        throw backendError_(409, "This registration is already approved to a different committee.");
+      }
+      return { registration: registration, unchanged: true };
+    }
+    registration.committee = selectedCommittee;
+  } else if (!Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, registration.committee)) {
     throw backendError_(409, "This registration has no recognized committee assignment.");
   }
   if (registration.status === targetStatus) {
@@ -201,13 +217,15 @@ function decideRegistration_(request) {
     from: registration.status,
     to: targetStatus,
     actor: actor,
-    at: now
+    at: now,
+    ...(targetStatus === "APPROVED" ? { committee: registration.committee } : {})
   });
 
   const row = index + 2;
   const values = sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length)
     .getValues()[0];
   values[5] = targetStatus;
+  if (targetStatus === "APPROVED") values[3] = registration.committee;
   if (targetStatus === "APPROVED") {
     values[6] = now;
     values[7] = actor;
@@ -238,7 +256,9 @@ function decideRegistration_(request) {
       : targetStatus === "REJECTED" ? "REJECT_REGISTRATION" : "RESET_REGISTRATION_PENDING",
     details: "Changed registration " + registration.id + " (" + registration.committee +
       ") from " + registration.auditTrail[registration.auditTrail.length - 1].from +
-      " to " + targetStatus + "."
+      " to " + targetStatus +
+      (targetStatus === "APPROVED" ? " with final committee assignment " + registration.committee : "") +
+      "."
   });
   return { registration: registration, unchanged: false };
 }
@@ -657,6 +677,9 @@ function readKnownResponseKeys_() {
 }
 
 function committeeFromResponse_(response) {
+  const preferences = committeePreferencesFromResponse_(response);
+  if (preferences.first) return preferences.first;
+
   const committeeFields = Object.keys(response).filter(function (key) {
     return /committee|track|press corps/i.test(key);
   });
@@ -666,6 +689,22 @@ function committeeFromResponse_(response) {
     if (normalized) return normalized;
   }
   return "UNASSIGNED";
+}
+
+function committeePreferencesFromResponse_(response) {
+  const keys = Object.keys(response || {});
+  const firstKey = keys.find(function (key) {
+    return /preference/i.test(key) &&
+      /(?:\b1st\b|\bfirst\b|\bpreference\s*#?\s*1\b)/i.test(key);
+  });
+  const secondKey = keys.find(function (key) {
+    return /preference/i.test(key) &&
+      /(?:\b2nd\b|\bsecond\b|\bpreference\s*#?\s*2\b)/i.test(key);
+  });
+  return {
+    first: firstKey ? normalizeCommittee_(response[firstKey]) : "",
+    second: secondKey ? normalizeCommittee_(response[secondKey]) : ""
+  };
 }
 
 function normalizeCommittee_(value) {

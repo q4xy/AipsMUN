@@ -823,11 +823,15 @@
               <span class="resource-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="13" y2="11"/></svg>
               </span>
-              <span class="resource-format">PDF · ECOSOC &amp; CCC</span>
+              <span class="resource-format">PDF · UNSC, ECOSOC &amp; CCC</span>
             </div>
             <h3 class="resource-title font-formal">Committee Background Guides</h3>
-            <p class="resource-desc">Download the official ECOSOC and Continuous Crisis Committee background guides to prepare for committee sessions.</p>
+            <p class="resource-desc">Download the official UNSC, ECOSOC, and Continuous Crisis Committee background guides to prepare for committee sessions.</p>
             <div class="resource-card-footer resource-guide-downloads">
+              <a class="resource-btn" href="AIPS_MUN_2026_UNSC_Background_Guide_Double_Delegation.pdf" download="AIPS MUN 2026 UNSC Background Guide.pdf">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                DOWNLOAD UNSC GUIDE · PDF
+              </a>
               <a class="resource-btn" href="ECOSOC%20Background%20Guide%20-%20Official%20Dossier%20(2).pdf" download="AIPS MUN 2026 ECOSOC Background Guide.pdf">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 DOWNLOAD ECOSOC GUIDE · PDF
@@ -1405,6 +1409,10 @@
     let backgroundGuideLoadFailed = false;
     let activeCouncilCode = "";
     const committeeBackgroundGuides = {
+      UNSC: {
+        url: "AIPS_MUN_2026_UNSC_Background_Guide_Double_Delegation.pdf",
+        filename: "AIPS MUN 2026 UNSC Background Guide.pdf"
+      },
       ECOSOC: {
         url: "ECOSOC%20Background%20Guide%20-%20Official%20Dossier%20(2).pdf",
         filename: "AIPS MUN 2026 ECOSOC Background Guide.pdf"
