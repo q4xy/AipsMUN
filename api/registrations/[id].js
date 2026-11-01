@@ -26,8 +26,26 @@ module.exports = async function registrationDecision(request, response) {
   }
   const id = request.query.id;
   const body = getJsonBody(request);
-  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id) ||
-      !body || !["PENDING", "APPROVED", "REJECTED"].includes(body.status)) {
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id) || !body) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "A valid registration id is required." }));
+  }
+
+  if (body.action === "clearResponse") {
+    try {
+      const result = await callRegistrationBackend("clearResponse", {
+        id,
+        actor: session.username
+      });
+      response.statusCode = 200;
+      return response.end(JSON.stringify(result));
+    } catch (error) {
+      response.statusCode = error.statusCode || 502;
+      return response.end(JSON.stringify({ error: error.message }));
+    }
+  }
+
+  if (!["PENDING", "APPROVED", "REJECTED"].includes(body.status)) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "A valid registration and status are required." }));
   }

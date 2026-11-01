@@ -12,6 +12,13 @@ const REGISTRATION_HEADERS = [
   "auditTrail"
 ];
 
+const AUDIT_HEADERS = [
+  "timestamp",
+  "actor",
+  "action",
+  "details"
+];
+
 const DEFAULT_CAPACITIES = {
   UNSC: 20,
   ECOSOC: 20,
@@ -112,6 +119,12 @@ function dispatchRequest_(request) {
       return getRegistrationDashboard_(request.status);
     case "decide":
       return decideRegistration_(request);
+    case "clearResponse":
+      return clearRegistrationResponse_(request);
+    case "clearSlots":
+      return clearCommitteeSlots_(request);
+    case "auditLog":
+      return getAuditLog_();
     default:
       throw backendError_(400, "Unsupported backend action.");
   }
@@ -192,6 +205,177 @@ function decideRegistration_(request) {
   return { registration: registration, unchanged: false };
 }
 
+function clearRegistrationResponse_(request) {
+  const registrationId = String(request.id || request.registrationId || "");
+  const actor = String(request.actor || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(registrationId)) {
+    throw backendError_(400, "Invalid registration id.");
+  }
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+
+  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const rows = readRegistrationRows_(sheet);
+  const index = rows.findIndex(function (registration) {
+    return registration.id === registrationId;
+  });
+  if (index < 0) throw backendError_(404, "Registration not found.");
+
+  const registration = rows[index];
+  const originalResponses = registration.responses || {};
+
+  // Preserve delegate name and email while clearing all other submitted form response data
+  const preservedResponses = {};
+  Object.entries(originalResponses).forEach(function ([key, val]) {
+    if (/delegate name|student name|full name|\bname\b|email/i.test(key)) {
+      preservedResponses[key] = val;
+    }
+  });
+
+  const now = new Date().toISOString();
+  const auditTrail = Array.isArray(registration.auditTrail) ? registration.auditTrail.slice() : [];
+  auditTrail.push({
+    action: "CLEAR_RESPONSE",
+    from: registration.status,
+    to: registration.status,
+    actor: actor,
+    at: now,
+    detail: "Cleared submitted form responses while preserving delegate name and email."
+  });
+
+  const row = index + 2;
+  const values = sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).getValues()[0];
+  values[4] = JSON.stringify(preservedResponses);
+  values[10] = JSON.stringify(auditTrail);
+  sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).setValues([values]);
+
+  registration.responses = preservedResponses;
+  registration.auditTrail = auditTrail;
+
+  recordAuditLogEntry_({
+    timestamp: now,
+    actor: actor,
+    action: "CLEAR_RESPONSE",
+    details: "Cleared responses for registration " + registration.id + " (" + registration.committee + ")."
+  });
+
+  return { registration: registration, ok: true };
+}
+
+function clearCommitteeSlots_(request) {
+  const actor = String(request.actor || "").trim();
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+
+  const targetCapacities = Object.assign({}, DEFAULT_CAPACITIES, request.capacities || {});
+
+  // Validate that all capacities are non-negative integers
+  Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
+    const val = Number(targetCapacities[committee]);
+    if (!Number.isInteger(val) || val < 0) {
+      throw backendError_(400, "Capacity for committee " + committee + " must be a non-negative integer.");
+    }
+    targetCapacities[committee] = val;
+  });
+
+  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const registrations = readRegistrationRows_(sheet);
+
+  // Count approved registrations per committee
+  const approvedCounts = {};
+  Object.keys(DEFAULT_CAPACITIES).forEach(function (c) { approvedCounts[c] = 0; });
+  registrations.forEach(function (r) {
+    if (r.status === "APPROVED" && Object.prototype.hasOwnProperty.call(approvedCounts, r.committee)) {
+      approvedCounts[r.committee] += 1;
+    }
+  });
+
+  // Verify approved registrations do not exceed target capacity
+  for (const committee of Object.keys(DEFAULT_CAPACITIES)) {
+    const approved = approvedCounts[committee] || 0;
+    const target = targetCapacities[committee];
+    if (approved > target) {
+      throw backendError_(409, "Cannot reset capacity for " + committee + ": " + approved + " approved registrations exceed the target capacity of " + target + ".");
+    }
+  }
+
+  // Update Config sheet
+  const spreadsheet = SpreadsheetApp.getActive();
+  let configSheet = spreadsheet.getSheetByName("Config");
+  if (!configSheet) configSheet = spreadsheet.insertSheet("Config");
+
+  const lastRow = configSheet.getLastRow();
+  const existingConfigRows = lastRow >= 2
+    ? configSheet.getRange(2, 1, lastRow - 1, 2).getValues()
+    : [];
+
+  const keyToRowIndex = {};
+  existingConfigRows.forEach(function (row, idx) {
+    if (row[0]) keyToRowIndex[String(row[0])] = idx + 2;
+  });
+
+  Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
+    const key = "capacity." + committee;
+    const target = targetCapacities[committee];
+    if (Object.prototype.hasOwnProperty.call(keyToRowIndex, key)) {
+      configSheet.getRange(keyToRowIndex[key], 2).setValues([[target]]);
+    } else {
+      configSheet.appendRow([key, target]);
+    }
+  });
+
+  const now = new Date().toISOString();
+  recordAuditLogEntry_({
+    timestamp: now,
+    actor: actor,
+    action: "CLEAR_SLOTS",
+    details: "Capacities reset to configured baseline: " + JSON.stringify(targetCapacities)
+  });
+
+  const updatedAvailability = getAvailability_(registrations);
+  return {
+    committees: updatedAvailability,
+    ok: true
+  };
+}
+
+function recordAuditLogEntry_(entry) {
+  try {
+    const spreadsheet = SpreadsheetApp.getActive();
+    let auditSheet = spreadsheet.getSheetByName("AuditLog");
+    if (!auditSheet) {
+      auditSheet = spreadsheet.insertSheet("AuditLog");
+      auditSheet.getRange(1, 1, 1, AUDIT_HEADERS.length).setValues([AUDIT_HEADERS]);
+      auditSheet.setFrozenRows(1);
+    }
+    auditSheet.appendRow([
+      entry.timestamp || new Date().toISOString(),
+      entry.actor || "Secretariat Administrator",
+      entry.action || "UNKNOWN",
+      entry.details || ""
+    ]);
+  } catch (err) {
+    console.error("Failed to append to AuditLog sheet: " + err.message);
+  }
+}
+
+function getAuditLog_() {
+  const spreadsheet = SpreadsheetApp.getActive();
+  const auditSheet = spreadsheet.getSheetByName("AuditLog");
+  if (!auditSheet || auditSheet.getLastRow() < 2) return [];
+  const rows = auditSheet.getRange(2, 1, auditSheet.getLastRow() - 1, AUDIT_HEADERS.length).getValues();
+  return rows.map(function (row) {
+    return {
+      timestamp: timestampString_(row[0]),
+      actor: String(row[1] || ""),
+      action: String(row[2] || ""),
+      details: String(row[3] || "")
+    };
+  }).reverse();
+}
+
 function getRegistrationDashboard_(status) {
   if (!["PENDING", "APPROVED", "REJECTED", "ALL"].includes(status)) {
     throw backendError_(400, "Select a valid registration view.");
@@ -216,7 +400,8 @@ function getRegistrationDashboard_(status) {
       ? registrations
       : registrations.filter(function (registration) {
         return registration.status === status;
-      })
+      }),
+    auditLog: getAuditLog_()
   };
 }
 
@@ -416,6 +601,13 @@ function ensureSchema_() {
       config.appendRow([key, defaults[key]]);
     }
   });
+
+  let audit = spreadsheet.getSheetByName("AuditLog");
+  if (!audit) audit = spreadsheet.insertSheet("AuditLog");
+  if (audit.getLastRow() === 0) {
+    audit.getRange(1, 1, 1, AUDIT_HEADERS.length).setValues([AUDIT_HEADERS]);
+    audit.setFrozenRows(1);
+  }
 
 }
 
