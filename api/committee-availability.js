@@ -29,6 +29,9 @@ module.exports = async function committeeAvailability(request, response) {
             entry.name !== COMMITTEE_NAMES[entry.committee] ||
             !Number.isInteger(entry.capacity) || entry.capacity < 0 ||
             !Number.isInteger(entry.approved) || entry.approved < 0 ||
+            !Number.isInteger(entry.displayedApproved) ||
+            entry.displayedApproved < 0 ||
+            entry.displayedApproved > entry.capacity ||
             !Number.isInteger(entry.available) || entry.available < 0 ||
             entry.available > entry.capacity ||
             !["OPEN", "FULL"].includes(entry.status) ||
@@ -45,6 +48,7 @@ module.exports = async function committeeAvailability(request, response) {
         name: entry.name,
         capacity: entry.capacity,
         approved: entry.approved,
+        displayedApproved: entry.displayedApproved,
         available: entry.available,
         status: entry.status,
         progress: entry.progress

@@ -143,6 +143,7 @@ function createHarness() {
 
   return {
     context,
+    sheets,
     formSheet,
     post,
     submitRow,
@@ -164,25 +165,40 @@ test("empty installation reports zero approved registrations and only aggregate 
   const result = harness.post("availability");
   assert.equal(result.ok, true);
   assert.deepEqual(
-    result.data.map(({ committee, name, capacity, approved, available, status, progress }) =>
-      [committee, name, capacity, approved, available, status, progress]
+    result.data.map(({ committee, name, capacity, approved, displayedApproved, available, status, progress }) =>
+      [committee, name, capacity, approved, displayedApproved, available, status, progress]
     ),
     [
-      ["UNSC", "United Nations Security Council", 20, 0, 20, "OPEN", 0],
-      ["ECOSOC", "Economic and Social Council", 20, 0, 20, "OPEN", 0],
-      ["CCC", "Continuous Crisis Committee", 20, 0, 20, "OPEN", 0],
-      ["IPJ", "Investigative Print Journalism", 10, 0, 10, "OPEN", 0],
-      ["IPP", "International Press Photography", 6, 0, 6, "OPEN", 0]
+      ["UNSC", "United Nations Security Council", 20, 0, 0, 20, "OPEN", 0],
+      ["ECOSOC", "Economic and Social Council", 20, 0, 0, 20, "OPEN", 0],
+      ["CCC", "Continuous Crisis Committee", 20, 0, 0, 20, "OPEN", 0],
+      ["IPJ", "Investigative Print Journalism", 10, 0, 0, 10, "OPEN", 0],
+      ["IPP", "International Press Photography", 6, 0, 0, 6, "OPEN", 0]
     ]
   );
   assert.deepEqual(
     Object.keys(result.data[0]).sort(),
-    ["approved", "available", "capacity", "committee", "name", "progress", "status"].sort()
+    ["approved", "available", "capacity", "committee", "displayedApproved", "name", "progress", "status"].sort()
   );
 });
 
+test("legacy spreadsheet registration headers are upgraded without changing existing records", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const spreadsheet = harness.sheets.get("Registrations");
+  spreadsheet.rows[0][11] = "";
+  spreadsheet.rows[0][12] = "";
+
+  harness.context.ensureSchema_();
+
+  assert.equal(spreadsheet.rows[0][11], "deletedAt");
+  assert.equal(spreadsheet.rows[0][12], "deletedBy");
+  assert.equal(harness.registrations()[0].id, "00000000-0000-4000-8000-000000000001");
+  assert.equal(harness.registrations()[0].responses["Delegate name"], "Delegate One");
+});
+
 test("website inline scripts and deployment configuration parse", () => {
-  for (const filename of ["index.html", "secretariat.html", "delegate-response.html"]) {
+  for (const filename of ["index.html", "secretariat.html", "delegate-response.html", "committee-details.html"]) {
     const html = fs.readFileSync(path.join(__dirname, "..", filename), "utf8");
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     assert.ok(scripts.length > 0, `${filename} should contain its inline application script`);
@@ -218,6 +234,10 @@ test("website inline scripts and deployment configuration parse", () => {
     route.source === "/aipsmun2026/response" &&
     route.destination === "/delegate-response.html"
   ));
+  assert.ok(vercel.rewrites.some(route =>
+    route.source === "/aipsmun2026/committee" &&
+    route.destination === "/committee-details.html"
+  ));
 });
 
 test("dashboard controls are wired and search and committee filters are present", () => {
@@ -241,10 +261,18 @@ test("dashboard controls are wired and search and committee filters are present"
   requiredHandlers.forEach(handler => assert.match(script, handler));
   assert.match(html, /id="queueSearch" type="search"/);
   assert.match(html, /id="committeeFilter"/);
-  assert.match(html, /viewLink\.href = `\/delegate-response\.html\?id=/);
+  assert.match(html, /card\.href = `\/aipsmun2026\/committee\?code=/);
+  assert.match(html, /card\.target = "_blank"/);
+  assert.match(script, /committee\.displayedApproved \?\? committee\.approved/);
+  assert.match(html, /result\?\.deleted !== true/);
   assert.match(stylesheet, /--bg-page:\s*#090909/i);
   assert.match(stylesheet, /--bg-card:\s*#171717/i);
   assert.match(stylesheet, /--bg-card-subtle:\s*#202020/i);
+  const committeePage = fs.readFileSync(path.join(__dirname, "..", "committee-details.html"), "utf8");
+  assert.match(committeePage, /Approved Delegates/);
+  assert.match(committeePage, /Rejected Delegates/);
+  assert.match(committeePage, /\/api\/committee-details\?committee=/);
+  assert.match(committeePage, /credentials:\s*"same-origin"/);
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {

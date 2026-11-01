@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="same-origin">
+  <title>Committee Delegates | AIPS MUN 2026 Secretariat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/secretariat.css">
+  <style>
+    .details-shell { width: min(1050px, calc(100% - 2.5rem)); margin: 0 auto; padding: 2rem 0 4rem; }
+    .details-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; margin-bottom: 2rem; }
+    .details-header h1 { margin: 0.3rem 0; color: #F5F5F5; }
+    .details-header p, .delegate-meta { color: #B0B0B0; }
+    .details-back { display: inline-flex; align-items: center; min-height: 42px; padding: 0.5rem 1rem; border: 1px solid #404040; border-radius: 9999px; background: #202020; color: #F5F5F5; text-decoration: none; }
+    .details-counts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .details-count { padding: 0.65rem 1rem; border: 1px solid #303030; border-radius: 9999px; background: #171717; color: #F5F5F5; font-weight: 700; }
+    .delegate-section { margin-top: 1.25rem; padding: clamp(1.1rem, 3vw, 1.75rem); border: 1px solid #303030; border-radius: 18px; background: #171717; }
+    .delegate-section h2 { margin: 0 0 1rem; color: #F5F5F5; font-size: 1.35rem; }
+    .delegate-list { display: grid; gap: 0.75rem; }
+    .delegate-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(150px, 0.8fr) auto; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid #303030; border-radius: 12px; background: #202020; }
+    .delegate-name { color: #F5F5F5; font-weight: 700; overflow-wrap: anywhere; }
+    .delegate-meta { font-size: 0.9rem; overflow-wrap: anywhere; }
+    .delegate-status { padding: 0.3rem 0.7rem; border: 1px solid #666; border-radius: 9999px; color: #F5F5F5; font-size: 0.75rem; font-weight: 700; }
+    .details-state { padding: 2rem; border: 1px solid #303030; border-radius: 16px; background: #171717; color: #B0B0B0; text-align: center; }
+    @media (max-width: 700px) {
+      .details-shell { width: min(100% - 1.25rem, 1050px); }
+      .details-header { flex-direction: column-reverse; }
+      .delegate-row { grid-template-columns: 1fr; gap: 0.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="details-shell">
+    <header class="details-header">
+      <div>
+        <span class="eyebrow">AIPS MUN 2026 · Secretariat</span>
+        <h1 id="committeeTitle">Committee delegates</h1>
+        <p id="committeeSubtitle">Loading committee details…</p>
+      </div>
+      <a class="details-back" href="/aipsmun2026/dashboard">Back to dashboard</a>
+    </header>
+    <div class="details-counts" id="committeeCounts" aria-live="polite"></div>
+    <div id="committeeState" class="details-state" role="status" aria-live="polite">Loading delegates…</div>
+    <section class="delegate-section" aria-labelledby="approvedTitle">
+      <h2 id="approvedTitle">Approved Delegates</h2>
+      <div class="delegate-list" id="approvedDelegates"></div>
+    </section>
+    <section class="delegate-section" aria-labelledby="rejectedTitle">
+      <h2 id="rejectedTitle">Rejected Delegates</h2>
+      <div class="delegate-list" id="rejectedDelegates"></div>
+    </section>
+  </main>
+  <script>
+    const committeeNames = {
+      UNSC: "United Nations Security Council",
+      ECOSOC: "Economic and Social Council",
+      CCC: "Continuous Crisis Committee",
+      IPJ: "Investigative Print Journalism",
+      IPP: "International Press Photography"
+    };
+
+    function responseValue(responses, pattern) {
+      const match = Object.entries(responses || {}).find(([key]) => pattern.test(key));
+      if (!match) return "Not provided";
+      const value = match[1];
+      return Array.isArray(value) ? value.join(", ") : String(value || "Not provided");
+    }
+
+    function renderDelegate(registration) {
+      const row = document.createElement("article");
+      row.className = "delegate-row";
+      const name = document.createElement("strong");
+      name.className = "delegate-name";
+      name.textContent = responseValue(registration.responses, /delegate name|student name|full name|\\bname\\b/i);
+      const email = document.createElement("span");
+      email.className = "delegate-meta";
+      email.textContent = responseValue(registration.responses, /email/i);
+      const date = document.createElement("span");
+      date.className = "delegate-meta";
+      date.textContent = registration.submittedAt || "Date not provided";
+      const status = document.createElement("span");
+      status.className = "delegate-status";
+      status.textContent = registration.status;
+      row.append(name, email, date, status);
+      return row;
+    }
+
+    function renderSection(container, registrations, status) {
+      container.replaceChildren();
+      if (registrations.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "details-state";
+        empty.textContent = `No ${status.toLowerCase()} delegates in this committee.`;
+        container.append(empty);
+        return;
+      }
+      registrations.forEach(registration => container.append(renderDelegate(registration)));
+    }
+
+    async function loadCommittee() {
+      const committee = new URLSearchParams(location.search).get("code");
+      const state = document.getElementById("committeeState");
+      if (!Object.prototype.hasOwnProperty.call(committeeNames, committee)) {
+        state.textContent = "The committee selection is invalid.";
+        return;
+      }
+      document.getElementById("committeeTitle").textContent = committee;
+      document.getElementById("committeeSubtitle").textContent = committeeNames[committee];
+      try {
+        const response = await fetch(`/api/committee-details?committee=${encodeURIComponent(committee)}`, {
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+          cache: "no-store"
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          if (response.status === 401) {
+            state.textContent = "Sign in to the Secretariat dashboard to view committee delegates.";
+            const login = document.createElement("a");
+            login.href = "/aipsmun2026";
+            login.className = "details-back";
+            login.textContent = "Sign in";
+            state.append(document.createElement("br"), login);
+            return;
+          }
+          throw new Error(data.error || "Committee details could not be loaded.");
+        }
+        if (data.committee !== committee ||
+            !Array.isArray(data.approved) || !Array.isArray(data.rejected)) {
+          throw new Error("The server returned invalid committee details.");
+        }
+        document.getElementById("committeeCounts").replaceChildren(
+          Object.assign(document.createElement("span"), {
+            className: "details-count",
+            textContent: `Approved: ${data.approved.length}`
+          }),
+          Object.assign(document.createElement("span"), {
+            className: "details-count",
+            textContent: `Rejected: ${data.rejected.length}`
+          })
+        );
+        renderSection(document.getElementById("approvedDelegates"), data.approved, "Approved");
+        renderSection(document.getElementById("rejectedDelegates"), data.rejected, "Rejected");
+        state.hidden = true;
+      } catch (error) {
+        state.textContent = error.message;
+      }
+    }
+
+    loadCommittee();
+  </script>
+</body>
+</html>

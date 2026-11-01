@@ -9,7 +9,9 @@ const REGISTRATION_HEADERS = [
   "approvedBy",
   "rejectedAt",
   "rejectedBy",
-  "auditTrail"
+  "auditTrail",
+  "deletedAt",
+  "deletedBy"
 ];
 
 const AUDIT_HEADERS = [
@@ -117,6 +119,8 @@ function dispatchRequest_(request) {
       return getAvailability_();
     case "registrations":
       return getRegistrationDashboard_(request.status);
+    case "committeeDetails":
+      return getCommitteeDetails_(request.committee);
     case "getRegistration":
       return getRegistrationById_(request.id);
     case "decide":
@@ -151,7 +155,7 @@ function decideRegistration_(request) {
   const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
   const rows = readRegistrationRows_(sheet);
   const index = rows.findIndex(function (registration) {
-    return registration.id === registrationId;
+    return registration.id === registrationId && !registration.deletedAt;
   });
   if (index < 0) throw backendError_(404, "Registration not found.");
 
@@ -241,44 +245,27 @@ function clearRegistrationResponse_(request) {
   if (index < 0) throw backendError_(404, "Registration not found.");
 
   const registration = rows[index];
-  const originalResponses = registration.responses || {};
-
-  // Preserve delegate name and email while clearing all other submitted form response data
-  const preservedResponses = {};
-  Object.entries(originalResponses).forEach(function ([key, val]) {
-    if (/delegate name|student name|full name|\bname\b|email/i.test(key)) {
-      preservedResponses[key] = val;
-    }
-  });
+  if (registration.deletedAt) throw backendError_(404, "Registration not found.");
 
   const now = new Date().toISOString();
-  const auditTrail = Array.isArray(registration.auditTrail) ? registration.auditTrail.slice() : [];
-  auditTrail.push({
-    action: "CLEAR_RESPONSE",
-    from: registration.status,
-    to: registration.status,
-    actor: actor,
-    at: now,
-    detail: "Cleared submitted form responses while preserving delegate name and email."
-  });
-
   const row = index + 2;
   const values = sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).getValues()[0];
-  values[4] = JSON.stringify(preservedResponses);
-  values[10] = JSON.stringify(auditTrail);
+  values[11] = now;
+  values[12] = actor;
   sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).setValues([values]);
 
-  registration.responses = preservedResponses;
-  registration.auditTrail = auditTrail;
+  registration.deletedAt = now;
+  registration.deletedBy = actor;
 
   recordAuditLogEntry_({
     timestamp: now,
     actor: actor,
-    action: "CLEAR_RESPONSE",
-    details: "Cleared responses for registration " + registration.id + " (" + registration.committee + ")."
+    action: "DELETE_REGISTRATION",
+    details: "Removed registration " + registration.id + " (" + registration.committee +
+      ") from the active Secretariat dashboard. The linked form response was not modified."
   });
 
-  return { registration: registration, ok: true };
+  return { registration: registration, deleted: true, ok: true };
 }
 
 function getRegistrationById_(id) {
@@ -288,7 +275,9 @@ function getRegistrationById_(id) {
   }
   const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
   const rows = readRegistrationRows_(sheet);
-  const registration = rows.find(function (r) { return r.id === registrationId; });
+  const registration = rows.find(function (r) {
+    return r.id === registrationId && !r.deletedAt;
+  });
   if (!registration) throw backendError_(404, "Registration not found.");
   return { registration: registration, ok: true };
 }
@@ -422,7 +411,7 @@ function getRegistrationDashboard_(status) {
   }
   const registrations = readRegistrationRows_(
     SpreadsheetApp.getActive().getSheetByName("Registrations")
-  );
+  ).filter(function (registration) { return !registration.deletedAt; });
   const counts = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
   registrations.forEach(function (registration) {
     if (Object.prototype.hasOwnProperty.call(counts, registration.status)) {
@@ -445,6 +434,28 @@ function getRegistrationDashboard_(status) {
   };
 }
 
+function getCommitteeDetails_(committee) {
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, committee)) {
+    throw backendError_(400, "Select a valid committee.");
+  }
+  const registrations = readRegistrationRows_(
+    SpreadsheetApp.getActive().getSheetByName("Registrations")
+  ).filter(function (registration) {
+    return registration.committee === committee &&
+      !registration.deletedAt &&
+      ["APPROVED", "REJECTED"].includes(registration.status);
+  });
+  return {
+    committee: committee,
+    approved: registrations.filter(function (registration) {
+      return registration.status === "APPROVED";
+    }),
+    rejected: registrations.filter(function (registration) {
+      return registration.status === "REJECTED";
+    })
+  };
+}
+
 function getAvailability_(knownRegistrations) {
   const registrations = knownRegistrations || readRegistrationRows_(
     SpreadsheetApp.getActive().getSheetByName("Registrations")
@@ -457,7 +468,7 @@ function getAvailability_(knownRegistrations) {
     counts[committee] = 0;
   });
   registrations.forEach(function (registration) {
-    if (registration.status === "APPROVED" &&
+    if (!registration.deletedAt && registration.status === "APPROVED" &&
         Object.prototype.hasOwnProperty.call(counts, registration.committee)) {
       counts[registration.committee] += 1;
     }
@@ -472,6 +483,7 @@ function getAvailability_(knownRegistrations) {
       name: COMMITTEE_NAMES[committee],
       capacity: capacity,
       approved: approved,
+      displayedApproved: isClosed ? 0 : approved,
       available: available,
       status: available === 0 ? "FULL" : "OPEN",
       progress: capacity === 0 ? 100 : Math.min(100, Math.round(approved / capacity * 100))
@@ -590,7 +602,9 @@ function readRegistrationRows_(sheet) {
       approvedBy: String(row[7] || ""),
       rejectedAt: timestampString_(row[8]),
       rejectedBy: String(row[9] || ""),
-      auditTrail: auditTrail
+      auditTrail: auditTrail,
+      deletedAt: timestampString_(row[11]),
+      deletedBy: String(row[12] || "")
     };
   });
 }
@@ -612,10 +626,21 @@ function ensureSchema_() {
     const currentHeaders = registrations.getRange(
       1, 1, 1, REGISTRATION_HEADERS.length
     ).getDisplayValues()[0];
-    if (REGISTRATION_HEADERS.some(function (header, index) {
+    const legacyHeaderCount = REGISTRATION_HEADERS.length - 2;
+    if (REGISTRATION_HEADERS.slice(0, legacyHeaderCount).some(function (header, index) {
       return currentHeaders[index] !== header;
     })) {
       throw new Error("The Registrations sheet headers do not match the required schema.");
+    }
+    if (currentHeaders[legacyHeaderCount] === "" &&
+        currentHeaders[legacyHeaderCount + 1] === "") {
+      registrations.getRange(
+        1, legacyHeaderCount + 1, 1, 2
+      ).setValues([REGISTRATION_HEADERS.slice(legacyHeaderCount)]);
+    } else if (REGISTRATION_HEADERS.slice(legacyHeaderCount).some(function (header, index) {
+      return currentHeaders[legacyHeaderCount + index] !== header;
+    })) {
+      throw new Error("The Registrations sheet deletion columns do not match the required schema.");
     }
   }
 

@@ -34,9 +34,14 @@ included in this repository.
    reopens registration and resets those five capacities to those baselines;
    available slots are calculated from the approved registrations. **Clear
    Slots** sets the persistent `registrationClosed` setting without modifying
-   registrations or delegate responses. Restrict spreadsheet viewing and
-   editing to the form owner and authorized Secretariat administrators; do not
-   enable public or link sharing.
+   registration decisions or delegate responses; its displayed committee
+   counters are zero until slots are restored. **Clear Response** archives only
+   the selected registration from active Secretariat views using deletion
+   metadata in the `Registrations` sheet. The original form response tab,
+   UUID, response data, and decision are retained, and the response key
+   continues to prevent sync from re-importing the archived record. Restrict
+   spreadsheet viewing and editing to the form owner and authorized Secretariat
+   administrators; do not enable public or link sharing.
 
 ## 2. Deploy the Apps Script backend
 
@@ -72,8 +77,9 @@ environment variables. Admin sessions are signed, `HttpOnly`, `SameSite`
 cookies with an eight-hour expiry; private API responses are not cacheable.
 
 The `/aipsmun2026` route serves the login page. Its registration data is fetched
-only from authenticated API routes. The public `/api/committee-availability`
-route returns committee aggregates only; it never includes form responses.
+only from authenticated API routes. Committee detail tabs also fetch only from
+an authenticated API route. The public `/api/committee-availability` route
+returns committee aggregates only; it never includes form responses.
 
 ## 4. Initial state and verification
 
