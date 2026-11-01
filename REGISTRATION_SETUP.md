@@ -41,12 +41,30 @@ included in this repository.
    come from the authenticated `/api/committee-details` route. Restrict
    spreadsheet viewing and editing to the form owner and authorized Secretariat
    administrators; do not enable public or link sharing.
+8. For decision emails, sign in to Apps Script as `saravanan.dev77@gmail.com`
+   and run `authorizeEmailNotifications` once to grant Gmail sending permission.
+   The deployer must also be this account for the configured sender to match,
+   unless that address is configured as a verified Gmail send-as alias on the
+   executing account. The script will not spoof a From address: if neither
+   condition is met, it keeps the decision and records the notification as
+   failed.
+
+Approval and rejection messages are sent only after a registration changes to
+that decision. Repeating an unchanged decision sends no second email. A later
+change to a different decision sends the notification for that new transition.
+The `Registrations` sheet records the latest notification status, attempt
+timestamp, and error; the `AuditLog` records each send/skip/failure outcome.
+Missing or invalid addresses are marked `SKIPPED`. A Gmail failure is marked
+`FAILED` and does not undo the decision. There is no automatic retry; changing
+the decision to another status and then back is a new decision transition.
 
 ## 2. Deploy the Apps Script backend
 
 In the bound Apps Script project, choose **Deploy → New deployment → Web app**:
 
-- **Execute as:** the spreadsheet owner/account that manages the form.
+- **Execute as:** `saravanan.dev77@gmail.com` (or an account with this address
+  configured as a verified Gmail send-as alias), which must have access to the
+  linked spreadsheet.
 - **Who has access:** Anyone. The endpoint requires the high-entropy token on
   every request; Vercel sends it server-to-server and never returns it to a
   browser. Do not share the token.
@@ -87,7 +105,9 @@ records, the public API reports 0 approved and all configured slots available
 for every committee. Existing form responses remain pending after import.
 Approval/rejection and status corrections are per-record operations; each
 operation is serialized, capacity-checked, and appended to that record’s audit
-trail before the update is returned.
+trail before the update is returned. After an APPROVED or REJECTED change, the
+Apps Script sends a branded HTML notification and stores its result in the
+registration row.
 
 Before announcing registration as connected, verify a real form submission
 appears once as `PENDING`, the public endpoint contains only the five aggregate

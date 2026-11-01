@@ -60,7 +60,7 @@ class FakeRange {
   }
 }
 
-function createHarness() {
+function createHarness(options = {}) {
   const sheets = new Map();
   const registrationsSpreadsheet = {
     getId: () => "test-spreadsheet",
@@ -82,6 +82,7 @@ function createHarness() {
   sheets.set(formSheet.name, formSheet);
   let uuid = 0;
   let lockAcquisitions = 0;
+  const sentEmails = [];
   const context = {
     console,
     Date,
@@ -102,6 +103,16 @@ function createHarness() {
     SpreadsheetApp: { getActive: () => registrationsSpreadsheet },
     PropertiesService: {
       getScriptProperties: () => ({ getProperty: () => "test-only-backend-token" })
+    },
+    Session: {
+      getEffectiveUser: () => ({ getEmail: () => options.effectiveEmail || "saravanan.dev77@gmail.com" })
+    },
+    GmailApp: {
+      getAliases: () => options.aliases || [],
+      sendEmail: (...email) => {
+        if (options.emailFailure) throw new Error(options.emailFailure);
+        sentEmails.push(email);
+      }
     },
     LockService: {
       getScriptLock: () => ({
@@ -147,11 +158,13 @@ function createHarness() {
     formSheet,
     post,
     submitRow,
+    sentEmails,
     getLockAcquisitions: () => lockAcquisitions,
     registrations: () => vm.runInContext(
       'readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"))',
       context
     ),
+    auditLog: () => vm.runInContext("getAuditLog_()", context),
     setCapacity(committee, capacity) {
       const config = sheets.get("Config");
       const keyRow = config.rows.findIndex((row) => row[0] === `capacity.${committee}`);
@@ -193,8 +206,166 @@ test("legacy spreadsheet registration headers are upgraded without changing exis
 
   assert.equal(spreadsheet.rows[0][11], "deletedAt");
   assert.equal(spreadsheet.rows[0][12], "deletedBy");
+  assert.equal(spreadsheet.rows[0][13], "notificationStatus");
+  assert.equal(spreadsheet.rows[0][14], "notificationAt");
+  assert.equal(spreadsheet.rows[0][15], "notificationError");
   assert.equal(harness.registrations()[0].id, "00000000-0000-4000-8000-000000000001");
   assert.equal(harness.registrations()[0].responses["Delegate name"], "Delegate One");
+});
+
+test("approval notification sends one premium email and persists SENT", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  const approved = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    actor: "Secretariat Administrator"
+  });
+  const repeated = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    actor: "Secretariat Administrator"
+  });
+
+  assert.equal(approved.data.registration.notificationStatus, "SENT");
+  assert.ok(approved.data.registration.notificationAt);
+  assert.equal(approved.data.registration.notificationError, "");
+  assert.equal(repeated.data.unchanged, true);
+  assert.equal(harness.sentEmails.length, 1);
+  assert.equal(harness.sentEmails[0][0], "one@example.test");
+  assert.match(harness.sentEmails[0][1], /Registration Approved/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /APPROVED/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
+  assert.equal(harness.sentEmails[0][3].name, "AIPS MUN 2026 Secretariat");
+  assert.equal(harness.sentEmails[0][3].from, undefined);
+  assert.ok(harness.auditLog().some(entry => entry.action === "EMAIL_NOTIFICATION_SENT"));
+  const persisted = harness.registrations()[0];
+  assert.equal(persisted.notificationStatus, "SENT");
+  assert.ok(persisted.notificationAt);
+});
+
+test("rejection notification sends one respectful email and repeated rejection does not resend", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  harness.post("decide", { id: registration.id, status: "REJECTED", actor: "Admin" });
+  const repeated = harness.post("decide", { id: registration.id, status: "REJECTED", actor: "Admin" });
+
+  assert.equal(repeated.data.unchanged, true);
+  assert.equal(harness.sentEmails.length, 1);
+  assert.match(harness.sentEmails[0][1], /Registration Decision/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /REJECTED/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Delegate One/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
+  assert.doesNotMatch(harness.sentEmails[0][3].htmlBody, /reason for rejection/i);
+  assert.equal(harness.registrations()[0].notificationStatus, "SENT");
+});
+
+test("a genuine decision change sends the notification for the new status", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  for (const status of ["APPROVED", "REJECTED", "APPROVED"]) {
+    harness.post("decide", { id: registration.id, status, actor: "Admin" });
+  }
+  assert.equal(harness.sentEmails.length, 3);
+  assert.match(harness.sentEmails[0][3].htmlBody, />APPROVED</);
+  assert.match(harness.sentEmails[1][3].htmlBody, />REJECTED</);
+  assert.match(harness.sentEmails[2][3].htmlBody, />APPROVED</);
+  assert.equal(harness.registrations()[0].notificationStatus, "SENT");
+  assert.equal(harness.auditLog().filter(entry => entry.action === "EMAIL_NOTIFICATION_SENT").length, 3);
+});
+
+test("invalid or missing delegate email is safely skipped and audited", () => {
+  for (const email of ["invalid-email", null]) {
+    const harness = createHarness();
+    harness.submitRow(2);
+    const registration = harness.registrations()[0];
+    const response = { ...registration.responses };
+    if (email === null) delete response["Email Address"];
+    else response["Email Address"] = email;
+    const sheet = harness.sheets.get("Registrations");
+    sheet.getRange(2, 5).setValues([[JSON.stringify(response)]]);
+
+    const result = harness.post("decide", {
+      id: registration.id,
+      status: "APPROVED",
+      actor: "Admin"
+    });
+    assert.equal(result.data.registration.status, "APPROVED");
+    assert.equal(result.data.registration.notificationStatus, "SKIPPED");
+    assert.ok(result.data.registration.notificationAt);
+    assert.match(result.data.registration.notificationError, /email address/i);
+    assert.equal(harness.sentEmails.length, 0);
+    assert.ok(harness.auditLog().some(entry => entry.action === "EMAIL_NOTIFICATION_SKIPPED"));
+  }
+});
+
+test("email service failure preserves decision and records FAILED without a duplicate retry", () => {
+  const harness = createHarness({ emailFailure: "Gmail quota exceeded" });
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  const result = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    actor: "Admin"
+  });
+  const repeated = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    actor: "Admin"
+  });
+
+  assert.equal(result.data.registration.status, "APPROVED");
+  assert.equal(result.data.registration.notificationStatus, "FAILED");
+  assert.match(result.data.registration.notificationError, /Gmail quota exceeded/);
+  assert.ok(result.data.registration.notificationAt);
+  assert.equal(repeated.data.unchanged, true);
+  assert.equal(harness.sentEmails.length, 0);
+  assert.equal(harness.registrations()[0].status, "APPROVED");
+  assert.equal(harness.registrations()[0].notificationStatus, "FAILED");
+  assert.ok(harness.auditLog().some(entry =>
+    entry.action === "EMAIL_NOTIFICATION_FAILED" && /Gmail quota exceeded/.test(entry.details)
+  ));
+});
+
+test("preferred sender mismatch is not spoofed and notification is marked failed", () => {
+  const harness = createHarness({ effectiveEmail: "another-account@example.test" });
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  const result = harness.post("decide", {
+    id: registration.id,
+    status: "REJECTED",
+    actor: "Admin"
+  });
+
+  assert.equal(result.data.registration.status, "REJECTED");
+  assert.equal(result.data.registration.notificationStatus, "FAILED");
+  assert.match(result.data.registration.notificationError, /must execute as saravanan\.dev77@gmail\.com/);
+  assert.equal(harness.sentEmails.length, 0);
+});
+
+test("ECOSOC and CCC background guides are downloadable from the public resources", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /href="ECOSOC%20Background%20Guide%20-%20Official%20Dossier%20\(2\)\.pdf" download="AIPS MUN 2026 ECOSOC Background Guide\.pdf"/);
+  assert.match(html, /href="ccc\.pdf" download="AIPS MUN 2026 CCC Background Guide\.pdf"/);
+  assert.match(html, /committeeBackgroundGuides[\s\S]*?ECOSOC:[\s\S]*?CCC:/);
+  assert.match(html, /downloadLink\.download = guide\.filename/);
+  for (const filename of [
+    "ECOSOC Background Guide - Official Dossier (2).pdf",
+    "ccc.pdf"
+  ]) {
+    const pdf = fs.readFileSync(path.join(__dirname, "..", filename));
+    assert.equal(pdf.subarray(0, 5).toString("ascii"), "%PDF-");
+  }
 });
 
 test("website inline scripts and deployment configuration parse", () => {

@@ -823,16 +823,19 @@
               <span class="resource-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="13" y2="11"/></svg>
               </span>
-              <span class="resource-format">PDF · 4 committees</span>
+              <span class="resource-format">PDF · ECOSOC &amp; CCC</span>
             </div>
             <h3 class="resource-title font-formal">Committee Background Guides</h3>
-            <p class="resource-desc">In-depth research dossiers for UNSC, ECOSOC, CCC, and IPC, covering agenda history, key stakeholders, recent developments, and recommended reading.</p>
-            <div class="resource-card-footer">
-              <button class="resource-btn" type="button" disabled>
+            <p class="resource-desc">Download the official ECOSOC and Continuous Crisis Committee background guides to prepare for committee sessions.</p>
+            <div class="resource-card-footer resource-guide-downloads">
+              <a class="resource-btn" href="ECOSOC%20Background%20Guide%20-%20Official%20Dossier%20(2).pdf" download="AIPS MUN 2026 ECOSOC Background Guide.pdf">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                DOWNLOAD GUIDES · PDF
-              </button>
-              <span class="resource-unavailable">File not added</span>
+                DOWNLOAD ECOSOC GUIDE · PDF
+              </a>
+              <a class="resource-btn" href="ccc.pdf" download="AIPS MUN 2026 CCC Background Guide.pdf">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                DOWNLOAD CCC GUIDE · PDF
+              </a>
             </div>
           </article>
 
@@ -1400,18 +1403,29 @@
 
     let globalBgGuideUrl = null;
     let backgroundGuideLoadFailed = false;
+    let activeCouncilCode = "";
+    const committeeBackgroundGuides = {
+      ECOSOC: {
+        url: "ECOSOC%20Background%20Guide%20-%20Official%20Dossier%20(2).pdf",
+        filename: "AIPS MUN 2026 ECOSOC Background Guide.pdf"
+      },
+      CCC: {
+        url: "ccc.pdf",
+        filename: "AIPS MUN 2026 CCC Background Guide.pdf"
+      }
+    };
     const backgroundGuideButton = document.getElementById("backgroundGuideDownload");
     const backgroundGuideStatus = document.getElementById("backgroundGuideStatus");
 
     function updateBackgroundGuideAvailability() {
       if (!backgroundGuideButton || !backgroundGuideStatus) return;
-      const available = Boolean(globalBgGuideUrl);
+      const available = Boolean(committeeBackgroundGuides[activeCouncilCode] || globalBgGuideUrl);
       backgroundGuideButton.disabled = !available;
       backgroundGuideButton.textContent = available
-        ? "Download Background Guide"
+        ? `Download ${activeCouncilCode || "Committee"} Background Guide`
         : "Background Guide Unavailable";
       backgroundGuideStatus.textContent = available
-        ? "The official background guide is available."
+        ? "The official background guide is ready to download."
         : backgroundGuideLoadFailed
           ? "Background-guide availability could not be verified. Please try again later."
           : firebaseConfigured
@@ -1438,7 +1452,16 @@
     }
 
     function downloadBgGuide() {
-      if(globalBgGuideUrl) {
+      const guide = committeeBackgroundGuides[activeCouncilCode];
+      if (guide) {
+        const downloadLink = document.createElement("a");
+        downloadLink.href = guide.url;
+        downloadLink.download = guide.filename;
+        downloadLink.hidden = true;
+        document.body.append(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+      } else if (globalBgGuideUrl) {
         window.open(globalBgGuideUrl, "_blank", "noopener,noreferrer");
       } else {
         alert(firebaseConfigured
@@ -1641,6 +1664,8 @@
     function openCouncilModal(councilCode) {
       const data = chambersData[councilCode];
       if (!data) return;
+      activeCouncilCode = councilCode;
+      updateBackgroundGuideAvailability();
       document.getElementById('modalCode').innerText = data.code;
       document.getElementById('modalName').innerText = data.title;
       document.getElementById('modalEB').innerText = data.members.map(member => `${member.role}: ${member.name}`).join('\n');

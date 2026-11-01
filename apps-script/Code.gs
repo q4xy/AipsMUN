@@ -11,7 +11,10 @@ const REGISTRATION_HEADERS = [
   "rejectedBy",
   "auditTrail",
   "deletedAt",
-  "deletedBy"
+  "deletedBy",
+  "notificationStatus",
+  "notificationAt",
+  "notificationError"
 ];
 
 const AUDIT_HEADERS = [
@@ -36,6 +39,7 @@ const COMMITTEE_NAMES = {
   IPJ: "Investigative Print Journalism",
   IPP: "International Press Photography"
 };
+const NOTIFICATION_SENDER_EMAIL = "saravanan.dev77@gmail.com";
 
 function doPost(event) {
   try {
@@ -76,6 +80,22 @@ function installRegistrationSync() {
     .forSpreadsheet(spreadsheet)
     .onFormSubmit()
     .create();
+}
+
+function authorizeEmailNotifications() {
+  const activeEmail = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
+  const sender = NOTIFICATION_SENDER_EMAIL.toLowerCase();
+  const aliases = GmailApp.getAliases().map(function (alias) {
+    return String(alias).toLowerCase();
+  });
+  if (activeEmail !== sender && !aliases.includes(sender)) {
+    throw new Error(
+      "Authorize this script while signed in as " + NOTIFICATION_SENDER_EMAIL +
+      " or configure it as a verified Gmail send-as alias."
+    );
+  }
+  GmailApp.getRemainingDailyQuota();
+  return "Email notifications authorized for " + NOTIFICATION_SENDER_EMAIL + ".";
 }
 
 function onRegistrationFormSubmit(event) {
@@ -207,6 +227,9 @@ function decideRegistration_(request) {
     registration.rejectedAt = now;
     registration.rejectedBy = actor;
   }
+  if (targetStatus === "APPROVED" || targetStatus === "REJECTED") {
+    sendDecisionNotification_(sheet, row, registration, targetStatus, now);
+  }
   recordAuditLogEntry_({
     timestamp: now,
     actor: actor,
@@ -218,6 +241,197 @@ function decideRegistration_(request) {
       " to " + targetStatus + "."
   });
   return { registration: registration, unchanged: false };
+}
+
+function sendDecisionNotification_(sheet, row, registration, status, timestamp) {
+  const emailEntry = Object.entries(registration.responses || {}).find(function (entry) {
+    return /email/i.test(entry[0]);
+  });
+  const recipient = emailEntry ? String(emailEntry[1] || "").trim() : "";
+  const emailError = !recipient
+    ? "No email address was provided in the registration response."
+    : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 254
+      ? "The registration email address is invalid."
+      : "";
+
+  registration.notificationStatus = emailError ? "SKIPPED" : "SENDING";
+  registration.notificationAt = timestamp;
+  registration.notificationError = emailError;
+  persistNotification_(sheet, row, registration);
+
+  if (emailError) {
+    recordNotificationAudit_(registration, status, "SKIPPED", emailError, timestamp);
+    return;
+  }
+
+  let deliveryError = "";
+  try {
+    const effectiveEmail = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
+    const aliases = GmailApp.getAliases().map(function (alias) {
+      return String(alias).toLowerCase();
+    });
+    const sender = NOTIFICATION_SENDER_EMAIL.toLowerCase();
+    const options = {
+      htmlBody: buildDecisionEmailHtml_(registration, status),
+      name: "AIPS MUN 2026 Secretariat"
+    };
+    if (effectiveEmail !== sender) {
+      if (!aliases.includes(sender)) {
+        throw new Error(
+          "The Apps Script must execute as " + NOTIFICATION_SENDER_EMAIL +
+          " or have that address configured as a verified Gmail send-as alias."
+        );
+      }
+      options.from = NOTIFICATION_SENDER_EMAIL;
+    }
+
+    GmailApp.sendEmail(
+      recipient,
+      status === "APPROVED"
+        ? "AIPS MUN 2026 | Registration Approved"
+        : "AIPS MUN 2026 | Registration Decision",
+      buildDecisionEmailText_(registration, status),
+      options
+    );
+  } catch (error) {
+    deliveryError = String(error.message || "Email delivery failed.");
+  }
+
+  registration.notificationStatus = deliveryError ? "FAILED" : "SENT";
+  registration.notificationError = deliveryError;
+  persistNotification_(sheet, row, registration);
+  recordNotificationAudit_(
+    registration,
+    status,
+    registration.notificationStatus,
+    deliveryError || recipient,
+    timestamp
+  );
+}
+
+function persistNotification_(sheet, row, registration) {
+  const values = sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).getValues()[0];
+  values[13] = registration.notificationStatus;
+  values[14] = registration.notificationAt;
+  values[15] = registration.notificationError;
+  sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).setValues([values]);
+}
+
+function recordNotificationAudit_(registration, decision, outcome, details, timestamp) {
+  recordAuditLogEntry_({
+    timestamp: timestamp,
+    actor: "AIPS MUN 2026 Secretariat",
+    action: "EMAIL_NOTIFICATION_" + outcome,
+    details: "Registration " + registration.id + " (" + registration.committee +
+      ") " + decision + " email notification: " + details + "."
+  });
+}
+
+function buildDecisionEmailText_(registration, status) {
+  const name = delegateName_(registration);
+  const committee = COMMITTEE_NAMES[registration.committee] || registration.committee;
+  const heading = status === "APPROVED" ? "APPROVED" : "REJECTED";
+  const message = status === "APPROVED"
+    ? "Congratulations, " + name + "! We are pleased to inform you that your registration for AIPS Modern United Nations 2026 has been approved."
+    : "Thank you for your interest in AIPS Modern United Nations 2026. After review, your registration has not been approved.";
+  return [
+    "AIPS MUN 2026",
+    "OFFICIAL DELEGATE NOTIFICATION",
+    "",
+    "YOUR APPLICATION STATUS",
+    heading,
+    "",
+    message,
+    "",
+    "COMMITTEE ASSIGNMENT",
+    committee,
+    "",
+    "REGISTRATION DETAILS",
+    "Delegate Name: " + name,
+    "Registration ID: " + registration.id,
+    "Committee: " + committee,
+    "Application Status: " + heading,
+    "",
+    status === "APPROVED"
+      ? "We look forward to welcoming you to AIPS MUN 2026."
+      : "We appreciate the time and effort you put into your application and wish you the very best.",
+    "",
+    "AIPS MUN 2026 Secretariat"
+  ].join("\n");
+}
+
+function buildDecisionEmailHtml_(registration, status) {
+  const name = escapeEmailHtml_(delegateName_(registration));
+  const committee = escapeEmailHtml_(
+    COMMITTEE_NAMES[registration.committee] || registration.committee
+  );
+  const id = escapeEmailHtml_(registration.id);
+  const approved = status === "APPROVED";
+  const heading = approved ? "APPROVED" : "REJECTED";
+  const accent = approved ? "#d8bc78" : "#c7a6a6";
+  const message = approved
+    ? "We are pleased to inform you that your registration for AIPS Modern United Nations 2026 has been approved."
+    : "After careful review, your registration for AIPS Modern United Nations 2026 has not been approved. We appreciate your interest and wish you the very best.";
+  const welcome = approved
+    ? "We look forward to welcoming you to AIPS MUN 2026."
+    : "Thank you for the time and effort you put into your application.";
+  return [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<style>@media only screen and (max-width:600px){.outer{padding:18px 10px!important}.panel{padding:28px 20px!important}.status{font-size:38px!important}.detail-label,.detail-value{display:block!important;width:100%!important;text-align:left!important;padding:5px 0!important}}</style>',
+    '</head><body style="margin:0;padding:0;background:#080d18;color:#f4f1e9;font-family:Georgia,Times New Roman,serif;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#080d18;"><tr><td class="outer" align="center" style="padding:42px 18px;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;"><tr><td class="panel" style="padding:42px;background:#111827;border:1px solid rgba(216,188,120,.35);border-radius:20px;box-shadow:0 18px 48px rgba(0,0,0,.4);">',
+    '<p style="margin:0;color:#e8d7ad;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">AIPS MUN 2026</p>',
+    '<p style="margin:8px 0 34px;color:#aab2c2;font-family:Arial,sans-serif;font-size:10px;letter-spacing:2px;">OFFICIAL DELEGATE NOTIFICATION</p>',
+    '<div style="height:1px;background:#344052;margin:0 0 30px;"></div>',
+    '<p style="margin:0 0 8px;color:#aab2c2;font-family:Arial,sans-serif;font-size:11px;letter-spacing:2px;">YOUR APPLICATION STATUS</p>',
+    '<h1 class="status" style="margin:0 0 24px;color:' + accent + ';font-family:Arial,Helvetica,sans-serif;font-size:52px;line-height:1.05;letter-spacing:2px;">' + heading + '</h1>',
+    '<p style="margin:0 0 14px;color:#f4f1e9;font-family:Arial,sans-serif;font-size:19px;font-weight:bold;">' + (approved ? "Congratulations, " + name + "!" : "Dear " + name + ",") + '</p>',
+    '<p style="margin:0 0 28px;color:#c5cad3;font-family:Arial,sans-serif;font-size:15px;line-height:1.8;">' + message + '</p>',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;background:#182235;border:1px solid #3a4351;border-radius:14px;"><tr><td style="padding:22px 24px;">',
+    '<p style="margin:0 0 10px;color:#d8bc78;font-family:Arial,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2px;">COMMITTEE ASSIGNMENT</p>',
+    '<p style="margin:0;color:#fff;font-family:Georgia,serif;font-size:21px;line-height:1.4;">' + committee + '</p>',
+    '</td></tr></table>',
+    '<p style="margin:0 0 12px;color:#d8bc78;font-family:Arial,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2px;">REGISTRATION DETAILS</p>',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;font-family:Arial,sans-serif;font-size:13px;">',
+    emailDetailRow_("Delegate Name", name),
+    emailDetailRow_("Registration ID", id),
+    emailDetailRow_("Committee", committee),
+    emailDetailRow_("Application Status", heading),
+    '</table>',
+    '<p style="margin:0;color:#c5cad3;font-family:Arial,sans-serif;font-size:14px;line-height:1.8;">' + welcome + '</p>',
+    '<div style="height:1px;background:#344052;margin:30px 0 18px;"></div>',
+    '<p style="margin:0;color:#8f99a9;font-family:Arial,sans-serif;font-size:11px;line-height:1.7;">With regards,<br><strong style="color:#d8bc78;">AIPS MUN 2026 Secretariat</strong><br>Official Delegate Notification</p>',
+    '</td></tr></table></td></tr></table></body></html>'
+  ].join("");
+}
+
+function emailDetailRow_(label, value) {
+  return '<tr><td class="detail-label" style="padding:8px 12px 8px 0;color:#9da7b7;">' +
+    escapeEmailHtml_(label) + '</td><td class="detail-value" align="right" style="padding:8px 0;color:#f4f1e9;font-weight:bold;word-break:break-word;">' +
+    value + '</td></tr>';
+}
+
+function delegateName_(registration) {
+  const entry = Object.entries(registration.responses || {}).find(function (item) {
+    return /delegate name|student name|full name/i.test(item[0]);
+  }) || Object.entries(registration.responses || {}).find(function (item) {
+    return /\bname\b/i.test(item[0]);
+  });
+  return entry ? String(entry[1] || "Delegate") : "Delegate";
+}
+
+function escapeEmailHtml_(value) {
+  return String(value || "").replace(/[&<>"']/g, function (character) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[character];
+  });
 }
 
 function removeRegistration_(request) {
@@ -507,7 +721,10 @@ function readRegistrationRows_(sheet) {
       rejectedBy: String(row[9] || ""),
       auditTrail: auditTrail,
       deletedAt: timestampString_(row[11]),
-      deletedBy: String(row[12] || "")
+      deletedBy: String(row[12] || ""),
+      notificationStatus: String(row[13] || ""),
+      notificationAt: timestampString_(row[14]),
+      notificationError: String(row[15] || "")
     };
   });
 }
@@ -529,21 +746,36 @@ function ensureSchema_() {
     const currentHeaders = registrations.getRange(
       1, 1, 1, REGISTRATION_HEADERS.length
     ).getDisplayValues()[0];
-    const legacyHeaderCount = REGISTRATION_HEADERS.length - 2;
+    const legacyHeaderCount = REGISTRATION_HEADERS.length - 5;
     if (REGISTRATION_HEADERS.slice(0, legacyHeaderCount).some(function (header, index) {
       return currentHeaders[index] !== header;
     })) {
       throw new Error("The Registrations sheet headers do not match the required schema.");
     }
+    const deletionHeaders = REGISTRATION_HEADERS.slice(legacyHeaderCount, legacyHeaderCount + 2);
     if (currentHeaders[legacyHeaderCount] === "" &&
         currentHeaders[legacyHeaderCount + 1] === "") {
       registrations.getRange(
         1, legacyHeaderCount + 1, 1, 2
-      ).setValues([REGISTRATION_HEADERS.slice(legacyHeaderCount)]);
-    } else if (REGISTRATION_HEADERS.slice(legacyHeaderCount).some(function (header, index) {
+      ).setValues([deletionHeaders]);
+    } else if (deletionHeaders.some(function (header, index) {
       return currentHeaders[legacyHeaderCount + index] !== header;
     })) {
       throw new Error("The Registrations sheet deletion columns do not match the required schema.");
+    }
+    const notificationHeaders = REGISTRATION_HEADERS.slice(legacyHeaderCount + 2);
+    const notificationStart = legacyHeaderCount + 2;
+    const notificationHeadersBlank = notificationHeaders.every(function (_header, index) {
+      return currentHeaders[notificationStart + index] === "";
+    });
+    if (notificationHeadersBlank) {
+      registrations.getRange(
+        1, notificationStart + 1, 1, notificationHeaders.length
+      ).setValues([notificationHeaders]);
+    } else if (notificationHeaders.some(function (header, index) {
+      return currentHeaders[notificationStart + index] !== header;
+    })) {
+      throw new Error("The Registrations sheet notification columns do not match the required schema.");
     }
   }
 

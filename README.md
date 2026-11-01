@@ -118,7 +118,7 @@ Located directly above the footer (`#faqs`), featuring 10 top-queried Model UN q
 
 ### Upcoming Tasks & Roadmap
 - [ ] **Registration Endpoint Integration:** Connect Google Forms / webhook / backend API to the registration form (`#register`).
-- [ ] **Committee Background Guides (BGs):** Add downloadable PDF study guide links for UNSC, ECOSOC, CCC, and IPC.
+- [x] **Committee Background Guides (BGs):** Add downloadable ECOSOC and CCC PDF study guides.
 - [ ] **Official Secretariat & EB Photos:** Replace placeholder member portraits with confirmed Executive Board photographs.
 - [ ] **Campus Venue & Room Map:** Embed interactive campus floor plan or directional guide for delegate committee rooms at Alwin International Public School.
 - [ ] **Country Matrix & Allocation Sheet:** Publish downloadable or viewable matrix of allotted country delegations per committee.

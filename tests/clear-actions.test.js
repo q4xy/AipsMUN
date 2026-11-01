@@ -81,6 +81,7 @@ function createHarness() {
   sheets.set(formSheet.name, formSheet);
   let uuid = 0;
   let lockAcquisitions = 0;
+  const sentEmails = [];
   const context = {
     console,
     Date,
@@ -101,6 +102,13 @@ function createHarness() {
     SpreadsheetApp: { getActive: () => registrationsSpreadsheet },
     PropertiesService: {
       getScriptProperties: () => ({ getProperty: () => "test-only-backend-token" })
+    },
+    Session: {
+      getEffectiveUser: () => ({ getEmail: () => "saravanan.dev77@gmail.com" })
+    },
+    GmailApp: {
+      getAliases: () => [],
+      sendEmail: (...email) => sentEmails.push(email)
     },
     LockService: {
       getScriptLock: () => ({
@@ -146,6 +154,7 @@ function createHarness() {
     formSheet,
     post,
     submitRow,
+    sentEmails,
     getLockAcquisitions: () => lockAcquisitions,
     registrations: () => vm.runInContext(
       'readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"))',
@@ -481,7 +490,14 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
   try {
     const approved = await postDecision(approvedRegistration.id, { status: "APPROVED" });
     assert.equal(approved.statusCode, 200);
-    assert.equal(JSON.parse(approved.body).registration.status, "APPROVED");
+    const approvalBody = JSON.parse(approved.body);
+    assert.equal(approvalBody.registration.status, "APPROVED");
+    assert.equal(approvalBody.registration.notificationStatus, "SENT");
+    assert.equal(harness.sentEmails.length, 1);
+    assert.equal(harness.sentEmails[0][0], "one@example.test");
+    const duplicateApproval = await postDecision(approvedRegistration.id, { status: "APPROVED" });
+    assert.equal(JSON.parse(duplicateApproval.body).unchanged, true);
+    assert.equal(harness.sentEmails.length, 1);
     const approvedAfterDecision = harness.registrations().find(
       registration => registration.id === approvedRegistration.id
     );
@@ -500,6 +516,9 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
       registration => registration.id === rejectedRegistration.id
     ).rejectedAt);
     assert.ok(harness.auditLog().some(entry => entry.action === "REJECT_REGISTRATION"));
+    assert.equal(JSON.parse(rejected.body).registration.notificationStatus, "SENT");
+    assert.equal(harness.sentEmails.length, 2);
+    assert.equal(harness.sentEmails[1][0], "two@example.test");
 
     const unauthorizedDetails = createResponse();
     await committeeDetailsHandler({
@@ -632,7 +651,7 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
       query: { status: "ALL" }
     }, dashboard);
     assert.equal(dashboard.statusCode, 200);
-    assert.equal(backendRequests, 15);
+    assert.equal(backendRequests, 16);
   } finally {
     global.fetch = originalFetch;
   }
