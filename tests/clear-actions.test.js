@@ -300,51 +300,59 @@ test("6. Capacity reset preserves approved registrations", () => {
   assert.equal(unsc.approved, 2);
 });
 
-// 7. Remaining capacity is calculated correctly
-test("7. Remaining capacity is calculated correctly", () => {
+// 7. Clear Slots sets all 5 committees to 0 available, and Restore Slots calculates capacity minus approved
+test("7. Clear Slots sets all 5 committees to 0 available, and Restore Slots calculates capacity minus approved", () => {
   const harness = createHarness();
   harness.submitRow(2);
   const first = harness.registrations()[0];
   harness.post("decide", { id: first.id, status: "APPROVED", actor: "Admin" });
 
-  harness.post("clearSlots", {
+  // Clear Slots sets all five committees to 0 available
+  const clearResult = harness.post("clearSlots", { actor: "Admin" });
+  assert.equal(clearResult.ok, true);
+  assert.equal(clearResult.data.registrationClosed, true);
+
+  // All 5 committees report available: 0 and status: FULL
+  const closedAvail = harness.post("availability").data;
+  assert.equal(closedAvail.length, 5);
+  closedAvail.forEach(c => {
+    assert.equal(c.available, 0, `${c.committee} must have 0 available slots`);
+    assert.equal(c.status, "FULL");
+  });
+
+  // Approved count for UNSC is still preserved (1)
+  const closedUnsc = closedAvail.find(c => c.committee === "UNSC");
+  assert.equal(closedUnsc.approved, 1);
+  assert.equal(closedUnsc.capacity, 20);
+
+  // Restore Slots reopens registration using configured baseline capacities minus approved registrations
+  const restoreResult = harness.post("restoreSlots", {
     actor: "Admin",
     capacities: { UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 10, IPP: 6 }
   });
+  assert.equal(restoreResult.ok, true);
+  assert.equal(restoreResult.data.registrationClosed, false);
 
-  const avail = harness.post("availability").data;
-  const unsc = avail.find(c => c.committee === "UNSC");
+  const restoredAvail = harness.post("availability").data;
+  const unsc = restoredAvail.find(c => c.committee === "UNSC");
   assert.equal(unsc.capacity, 20);
   assert.equal(unsc.approved, 1);
   assert.equal(unsc.available, 19);
   assert.equal(unsc.status, "OPEN");
 
-  const ccc = avail.find(c => c.committee === "CCC");
+  const ccc = restoredAvail.find(c => c.committee === "CCC");
   assert.equal(ccc.capacity, 20);
   assert.equal(ccc.approved, 0);
   assert.equal(ccc.available, 20);
+  assert.equal(ccc.status, "OPEN");
 });
 
-// 8. Invalid capacity configurations are rejected
-test("8. Invalid capacity configurations are rejected", () => {
+// 8. Invalid capacity configurations and invalid IDs are rejected
+test("8. Invalid capacity configurations and invalid IDs are rejected", () => {
   const harness = createHarness();
-  harness.submitRow(2);
-  harness.submitRow(3);
-  const [first, second] = harness.registrations();
 
-  harness.post("decide", { id: first.id, status: "APPROVED", actor: "Admin" });
-  harness.post("decide", { id: second.id, status: "APPROVED", actor: "Admin" });
-
-  // 2 approved in UNSC, trying to set capacity to 1 must be rejected with 409
-  const conflict = harness.post("clearSlots", {
-    actor: "Admin",
-    capacities: { UNSC: 1 }
-  });
-  assert.equal(conflict.ok, false);
-  assert.equal(conflict.code, 409);
-
-  // Negative capacity must be rejected with 400
-  const negative = harness.post("clearSlots", {
+  // Negative capacity on restoreSlots must be rejected with 400
+  const negative = harness.post("restoreSlots", {
     actor: "Admin",
     capacities: { UNSC: -5 }
   });
@@ -352,9 +360,14 @@ test("8. Invalid capacity configurations are rejected", () => {
   assert.equal(negative.code, 400);
 
   // Invalid registration ID on clearResponse
-  const badId = harness.post("clearResponse", { id: "not-a-uuid", actor: "Admin" });
-  assert.equal(badId.ok, false);
-  assert.equal(badId.code, 400);
+  const badClearId = harness.post("clearResponse", { id: "not-a-uuid", actor: "Admin" });
+  assert.equal(badClearId.ok, false);
+  assert.equal(badClearId.code, 400);
+
+  // Invalid registration ID on getRegistration
+  const badGetId = harness.post("getRegistration", { id: "not-a-uuid" });
+  assert.equal(badGetId.ok, false);
+  assert.equal(badGetId.code, 400);
 });
 
 // 9. Concurrent operations do not corrupt data
@@ -380,8 +393,8 @@ test("9. Concurrent operations do not corrupt data", async () => {
   assert.ok(harness.getLockAcquisitions() >= 4);
 });
 
-// 10. Both dashboard buttons work against the real backend
-test("10. Both dashboard buttons work against the real backend", async () => {
+// 10. Dashboard actions, getRegistration auth, and dedicated response page integration
+test("10. Dashboard actions, getRegistration auth, and dedicated response page integration", async () => {
   configureAuthentication();
   process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
   process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
@@ -391,7 +404,7 @@ test("10. Both dashboard buttons work against the real backend", async () => {
   const availability = require("../api/committee-availability");
 
   const sessionCookie = `aipsmun_session=${createSession()}`;
-  const headers = {
+  const authenticatedHeaders = {
     cookie: sessionCookie,
     origin: "https://aipsmun.vercel.app",
     host: "aipsmun.vercel.app",
@@ -410,38 +423,71 @@ test("10. Both dashboard buttons work against the real backend", async () => {
         ok: true,
         data: request.action === "clearResponse"
           ? { registration: { id: request.id, status: "PENDING" }, ok: true }
-          : { committees: [], ok: true }
+          : (request.action === "getRegistration"
+            ? { registration: { id: request.id, status: "APPROVED", responses: { "Delegate name": "Alice", "Essay Answer": "Test" } }, ok: true }
+            : { committees: [], ok: true })
       })
     };
   };
 
   try {
-    // 1. Clear Response action
+    // 1. Unauthorized getRegistration is rejected
+    const unauthGetRes = createResponse();
+    await decision({
+      method: "GET",
+      headers: {},
+      query: { id: "00000000-0000-4000-8000-000000000001" }
+    }, unauthGetRes);
+    assert.equal(unauthGetRes.statusCode, 401);
+
+    // 2. Authenticated getRegistration succeeds
+    const authGetRes = createResponse();
+    await decision({
+      method: "GET",
+      headers: authenticatedHeaders,
+      query: { id: "00000000-0000-4000-8000-000000000001" }
+    }, authGetRes);
+    assert.equal(authGetRes.statusCode, 200);
+    const getPayload = JSON.parse(authGetRes.body);
+    assert.equal(getPayload.ok, true);
+    assert.equal(getPayload.registration.responses["Delegate name"], "Alice");
+
+    // 3. Clear Response action
     const clearResponseRes = createResponse();
     await decision({
       method: "POST",
-      headers,
+      headers: authenticatedHeaders,
       query: { id: "00000000-0000-4000-8000-000000000001" },
       body: { action: "clearResponse" }
     }, clearResponseRes);
     assert.equal(clearResponseRes.statusCode, 200);
     assert.equal(JSON.parse(clearResponseRes.body).ok, true);
 
-    // 2. Clear Slots action
+    // 4. Clear Slots action (POST /api/committee-availability)
     const clearSlotsRes = createResponse();
     await availability({
       method: "POST",
-      headers,
-      body: { action: "clearSlots", capacities: { UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 10, IPP: 6 } }
+      headers: authenticatedHeaders,
+      body: { action: "clearSlots" }
     }, clearSlotsRes);
     assert.equal(clearSlotsRes.statusCode, 200);
     assert.equal(JSON.parse(clearSlotsRes.body).ok, true);
 
-    assert.equal(backendCalls.length, 2);
-    assert.equal(backendCalls[0].action, "clearResponse");
-    assert.equal(backendCalls[0].actor, "Secretariat Administrator");
-    assert.equal(backendCalls[1].action, "clearSlots");
-    assert.equal(backendCalls[1].actor, "Secretariat Administrator");
+    // 5. Restore Slots action (POST /api/committee-availability)
+    const restoreSlotsRes = createResponse();
+    await availability({
+      method: "POST",
+      headers: authenticatedHeaders,
+      body: { action: "restoreSlots", capacities: { UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 10, IPP: 6 } }
+    }, restoreSlotsRes);
+    assert.equal(restoreSlotsRes.statusCode, 200);
+    assert.equal(JSON.parse(restoreSlotsRes.body).ok, true);
+
+    assert.equal(backendCalls.length, 4);
+    assert.equal(backendCalls[0].action, "getRegistration");
+    assert.equal(backendCalls[1].action, "clearResponse");
+    assert.equal(backendCalls[2].action, "clearSlots");
+    assert.equal(backendCalls[3].action, "restoreSlots");
   } finally {
     global.fetch = originalFetch;
   }

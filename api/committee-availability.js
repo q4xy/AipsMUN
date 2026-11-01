@@ -67,16 +67,19 @@ module.exports = async function committeeAvailability(request, response) {
     }
 
     const body = getJsonBody(request);
-    if (!body || body.action !== "clearSlots") {
+    if (!body || !["clearSlots", "restoreSlots"].includes(body.action)) {
       response.statusCode = 400;
-      return response.end(JSON.stringify({ error: "A valid clearSlots action is required." }));
+      return response.end(JSON.stringify({ error: "A valid action ('clearSlots' or 'restoreSlots') is required." }));
     }
 
     try {
-      const result = await callRegistrationBackend("clearSlots", {
-        capacities: body.capacities,
+      const payload = {
         actor: session.username
-      });
+      };
+      if (body.capacities) {
+        payload.capacities = body.capacities;
+      }
+      const result = await callRegistrationBackend(body.action, payload);
       response.statusCode = 200;
       return response.end(JSON.stringify(result));
     } catch (error) {

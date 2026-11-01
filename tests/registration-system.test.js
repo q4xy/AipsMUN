@@ -182,7 +182,7 @@ test("empty installation reports zero approved registrations and only aggregate 
 });
 
 test("website inline scripts and deployment configuration parse", () => {
-  for (const filename of ["index.html", "secretariat.html"]) {
+  for (const filename of ["index.html", "secretariat.html", "delegate-response.html"]) {
     const html = fs.readFileSync(path.join(__dirname, "..", filename), "utf8");
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     assert.ok(scripts.length > 0, `${filename} should contain its inline application script`);
@@ -203,11 +203,20 @@ test("website inline scripts and deployment configuration parse", () => {
       const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");
       assert.match(stylesheet, /\.hidden-access-trigger\s*\{[^}]*width:\s*35px;[^}]*height:\s*35px;/s);
     }
+    if (filename === "delegate-response.html") {
+      assert.doesNotMatch(html, /<dialog|bypass-login|access code/i);
+      assert.match(html, /Back to Dashboard/);
+      assert.match(html, /printBtn/);
+    }
   }
   const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
   assert.ok(vercel.rewrites.some(route =>
     route.source === "/aipsmun2026/dashboard" &&
     route.destination === "/secretariat.html"
+  ));
+  assert.ok(vercel.rewrites.some(route =>
+    route.source === "/aipsmun2026/response" &&
+    route.destination === "/delegate-response.html"
   ));
 });
 

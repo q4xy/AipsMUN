@@ -117,12 +117,16 @@ function dispatchRequest_(request) {
       return getAvailability_();
     case "registrations":
       return getRegistrationDashboard_(request.status);
+    case "getRegistration":
+      return getRegistrationById_(request.id);
     case "decide":
       return decideRegistration_(request);
     case "clearResponse":
       return clearRegistrationResponse_(request);
     case "clearSlots":
       return clearCommitteeSlots_(request);
+    case "restoreSlots":
+      return restoreCommitteeSlots_(request);
     case "auditLog":
       return getAuditLog_();
     default:
@@ -160,6 +164,10 @@ function decideRegistration_(request) {
   }
 
   if (targetStatus === "APPROVED" && registration.status !== "APPROVED") {
+    const config = readConfig_();
+    if (String(config.registrationClosed || "").toLowerCase() === "true") {
+      throw backendError_(409, "Registration is currently closed and all slots are locked.");
+    }
     const capacity = getCapacities_()[registration.committee];
     const approvedCount = rows.filter(function (candidate) {
       return candidate.committee === registration.committee &&
@@ -263,45 +271,81 @@ function clearRegistrationResponse_(request) {
   return { registration: registration, ok: true };
 }
 
+function getRegistrationById_(id) {
+  const registrationId = String(id || "");
+  if (!/^[0-9a-f-]{36}$/i.test(registrationId)) {
+    throw backendError_(400, "Invalid registration id.");
+  }
+  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const rows = readRegistrationRows_(sheet);
+  const registration = rows.find(function (r) { return r.id === registrationId; });
+  if (!registration) throw backendError_(404, "Registration not found.");
+  return { registration: registration, ok: true };
+}
+
 function clearCommitteeSlots_(request) {
   const actor = String(request.actor || "").trim();
   if (!actor || actor.length > 120) {
     throw backendError_(400, "Invalid administrator identity.");
   }
 
-  const targetCapacities = Object.assign({}, DEFAULT_CAPACITIES, request.capacities || {});
+  // Persistently close availability in the Config sheet
+  setConfigValue_("registrationClosed", "true");
 
-  // Validate that all capacities are non-negative integers
+  const now = new Date().toISOString();
+  recordAuditLogEntry_({
+    timestamp: now,
+    actor: actor,
+    action: "CLEAR_SLOTS",
+    details: "Registration closed: available slots set to 0 for all committees (UNSC: 0, ECOSOC: 0, CCC: 0, IPJ: 0, IPP: 0)."
+  });
+
+  const registrations = readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"));
+  const updatedAvailability = getAvailability_(registrations);
+  return {
+    committees: updatedAvailability,
+    registrationClosed: true,
+    ok: true
+  };
+}
+
+function restoreCommitteeSlots_(request) {
+  const actor = String(request.actor || "").trim();
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+
+  // Reopen availability in Config sheet
+  setConfigValue_("registrationClosed", "false");
+
+  // Restore configured capacities (UNSC 20, ECOSOC 20, CCC 20, IPJ 10, IPP 6)
+  const targetCapacities = Object.assign({}, DEFAULT_CAPACITIES, request.capacities || {});
   Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
     const val = Number(targetCapacities[committee]);
     if (!Number.isInteger(val) || val < 0) {
       throw backendError_(400, "Capacity for committee " + committee + " must be a non-negative integer.");
     }
-    targetCapacities[committee] = val;
+    setConfigValue_("capacity." + committee, val);
   });
 
-  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
-  const registrations = readRegistrationRows_(sheet);
-
-  // Count approved registrations per committee
-  const approvedCounts = {};
-  Object.keys(DEFAULT_CAPACITIES).forEach(function (c) { approvedCounts[c] = 0; });
-  registrations.forEach(function (r) {
-    if (r.status === "APPROVED" && Object.prototype.hasOwnProperty.call(approvedCounts, r.committee)) {
-      approvedCounts[r.committee] += 1;
-    }
+  const now = new Date().toISOString();
+  recordAuditLogEntry_({
+    timestamp: now,
+    actor: actor,
+    action: "RESTORE_SLOTS",
+    details: "Registration restored: capacities reset to configured baselines (UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 10, IPP: 6)."
   });
 
-  // Verify approved registrations do not exceed target capacity
-  for (const committee of Object.keys(DEFAULT_CAPACITIES)) {
-    const approved = approvedCounts[committee] || 0;
-    const target = targetCapacities[committee];
-    if (approved > target) {
-      throw backendError_(409, "Cannot reset capacity for " + committee + ": " + approved + " approved registrations exceed the target capacity of " + target + ".");
-    }
-  }
+  const registrations = readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"));
+  const updatedAvailability = getAvailability_(registrations);
+  return {
+    committees: updatedAvailability,
+    registrationClosed: false,
+    ok: true
+  };
+}
 
-  // Update Config sheet
+function setConfigValue_(key, value) {
   const spreadsheet = SpreadsheetApp.getActive();
   let configSheet = spreadsheet.getSheetByName("Config");
   if (!configSheet) configSheet = spreadsheet.insertSheet("Config");
@@ -316,29 +360,11 @@ function clearCommitteeSlots_(request) {
     if (row[0]) keyToRowIndex[String(row[0])] = idx + 2;
   });
 
-  Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
-    const key = "capacity." + committee;
-    const target = targetCapacities[committee];
-    if (Object.prototype.hasOwnProperty.call(keyToRowIndex, key)) {
-      configSheet.getRange(keyToRowIndex[key], 2).setValues([[target]]);
-    } else {
-      configSheet.appendRow([key, target]);
-    }
-  });
-
-  const now = new Date().toISOString();
-  recordAuditLogEntry_({
-    timestamp: now,
-    actor: actor,
-    action: "CLEAR_SLOTS",
-    details: "Capacities reset to configured baseline: " + JSON.stringify(targetCapacities)
-  });
-
-  const updatedAvailability = getAvailability_(registrations);
-  return {
-    committees: updatedAvailability,
-    ok: true
-  };
+  if (Object.prototype.hasOwnProperty.call(keyToRowIndex, key)) {
+    configSheet.getRange(keyToRowIndex[key], 2).setValues([[value]]);
+  } else {
+    configSheet.appendRow([key, value]);
+  }
 }
 
 function recordAuditLogEntry_(entry) {
@@ -410,6 +436,8 @@ function getAvailability_(knownRegistrations) {
     SpreadsheetApp.getActive().getSheetByName("Registrations")
   );
   const capacities = getCapacities_();
+  const config = readConfig_();
+  const isClosed = String(config.registrationClosed || "").toLowerCase() === "true";
   const counts = {};
   Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
     counts[committee] = 0;
@@ -424,7 +452,7 @@ function getAvailability_(knownRegistrations) {
   return Object.keys(DEFAULT_CAPACITIES).map(function (committee) {
     const capacity = capacities[committee];
     const approved = counts[committee];
-    const available = Math.max(0, capacity - approved);
+    const available = isClosed ? 0 : Math.max(0, capacity - approved);
     return {
       committee: committee,
       name: COMMITTEE_NAMES[committee],

@@ -17,6 +17,14 @@
     {
       "source": "/aipsmun2026/",
       "destination": "/secretariat.html"
+    },
+    {
+      "source": "/aipsmun2026/response",
+      "destination": "/delegate-response.html"
+    },
+    {
+      "source": "/aipsmun2026/response/",
+      "destination": "/delegate-response.html"
     }
   ]
 }
