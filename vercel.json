@@ -25,14 +25,6 @@
     {
       "source": "/aipsmun2026/response/",
       "destination": "/delegate-response.html"
-    },
-    {
-      "source": "/aipsmun2026/committee",
-      "destination": "/committee-details.html"
-    },
-    {
-      "source": "/aipsmun2026/committee/",
-      "destination": "/committee-details.html"
     }
   ]
 }

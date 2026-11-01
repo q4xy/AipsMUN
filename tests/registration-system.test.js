@@ -165,20 +165,20 @@ test("empty installation reports zero approved registrations and only aggregate 
   const result = harness.post("availability");
   assert.equal(result.ok, true);
   assert.deepEqual(
-    result.data.map(({ committee, name, capacity, approved, displayedApproved, available, status, progress }) =>
-      [committee, name, capacity, approved, displayedApproved, available, status, progress]
+    result.data.map(({ committee, name, capacity, approved, available, status, progress }) =>
+      [committee, name, capacity, approved, available, status, progress]
     ),
     [
-      ["UNSC", "United Nations Security Council", 20, 0, 0, 20, "OPEN", 0],
-      ["ECOSOC", "Economic and Social Council", 20, 0, 0, 20, "OPEN", 0],
-      ["CCC", "Continuous Crisis Committee", 20, 0, 0, 20, "OPEN", 0],
-      ["IPJ", "Investigative Print Journalism", 10, 0, 0, 10, "OPEN", 0],
-      ["IPP", "International Press Photography", 6, 0, 0, 6, "OPEN", 0]
+      ["UNSC", "United Nations Security Council", 20, 0, 20, "OPEN", 0],
+      ["ECOSOC", "Economic and Social Council", 20, 0, 20, "OPEN", 0],
+      ["CCC", "Continuous Crisis Committee", 20, 0, 20, "OPEN", 0],
+      ["IPJ", "Investigative Print Journalism", 10, 0, 10, "OPEN", 0],
+      ["IPP", "International Press Photography", 6, 0, 6, "OPEN", 0]
     ]
   );
   assert.deepEqual(
     Object.keys(result.data[0]).sort(),
-    ["approved", "available", "capacity", "committee", "displayedApproved", "name", "progress", "status"].sort()
+    ["approved", "available", "capacity", "committee", "name", "progress", "status"].sort()
   );
 });
 
@@ -198,7 +198,7 @@ test("legacy spreadsheet registration headers are upgraded without changing exis
 });
 
 test("website inline scripts and deployment configuration parse", () => {
-  for (const filename of ["index.html", "secretariat.html", "delegate-response.html", "committee-details.html"]) {
+  for (const filename of ["index.html", "secretariat.html", "delegate-response.html"]) {
     const html = fs.readFileSync(path.join(__dirname, "..", filename), "utf8");
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     assert.ok(scripts.length > 0, `${filename} should contain its inline application script`);
@@ -234,10 +234,7 @@ test("website inline scripts and deployment configuration parse", () => {
     route.source === "/aipsmun2026/response" &&
     route.destination === "/delegate-response.html"
   ));
-  assert.ok(vercel.rewrites.some(route =>
-    route.source === "/aipsmun2026/committee" &&
-    route.destination === "/committee-details.html"
-  ));
+  assert.ok(vercel.rewrites.every(route => !route.source.includes("/committee")));
 });
 
 test("dashboard controls are wired and search and committee filters are present", () => {
@@ -247,9 +244,10 @@ test("dashboard controls are wired and search and committee filters are present"
   const requiredHandlers = [
     /approve\.addEventListener\("click"/,
     /reject\.addEventListener\("click"/,
-    /clearResponseBtn\.addEventListener\("click"/,
-    /clearSlotsBtn\.addEventListener\("click"/,
-    /restoreSlotsBtn\.addEventListener\("click"/,
+    /removeRegistrationBtn\.addEventListener\("click"/,
+    /viewLink\.target = "_blank"/,
+    /allCommitteesButton"\)\.addEventListener\("click"/,
+    /window\.addEventListener\("hashchange", handleCommitteeSelection\)/,
     /modalCloseBtn\.addEventListener\("click"/,
     /modalCancelBtn\.addEventListener\("click"/,
     /modalConfirmBtn\.addEventListener\("click"/,
@@ -261,18 +259,27 @@ test("dashboard controls are wired and search and committee filters are present"
   requiredHandlers.forEach(handler => assert.match(script, handler));
   assert.match(html, /id="queueSearch" type="search"/);
   assert.match(html, /id="committeeFilter"/);
-  assert.match(html, /card\.href = `\/aipsmun2026\/committee\?code=/);
-  assert.match(html, /card\.target = "_blank"/);
-  assert.match(script, /committee\.displayedApproved \?\? committee\.approved/);
+  assert.match(html, /card\.href = `#committee=/);
+  assert.doesNotMatch(html, /Clear Slots|Restore Slots|clearSlots|restoreSlots|card\.target\s*=/);
+  assert.match(html, /id="allCommitteesButton"[^>]*>All Committees/);
+  assert.match(html, /id="approvedDelegates"/);
+  assert.match(html, /id="rejectedDelegates"/);
+  assert.match(script, /\/api\/committee-details\?committee=/);
+  assert.match(script, /window\.location\.hash/);
+  assert.match(script, /new Set\(\["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"\]\)/);
+  assert.doesNotMatch(script, /window\.open\(/);
+  assert.match(script, /Registration ID/);
+  assert.match(script, /Registration date/);
+  assert.match(script, /body: JSON\.stringify\(\{ action: "removeRegistration"/);
+  assert.match(script, /makeElement\("button", "Remove Registration"/);
+  assert.match(script, /findResponse\(responses, \/email\/i\)/);
+  assert.doesNotMatch(script, /clearSlots|restoreSlots|clearResponse/);
   assert.match(html, /result\?\.deleted !== true/);
   assert.match(stylesheet, /--bg-page:\s*#090909/i);
   assert.match(stylesheet, /--bg-card:\s*#171717/i);
   assert.match(stylesheet, /--bg-card-subtle:\s*#202020/i);
-  const committeePage = fs.readFileSync(path.join(__dirname, "..", "committee-details.html"), "utf8");
-  assert.match(committeePage, /Approved Delegates/);
-  assert.match(committeePage, /Rejected Delegates/);
-  assert.match(committeePage, /\/api\/committee-details\?committee=/);
-  assert.match(committeePage, /credentials:\s*"same-origin"/);
+  assert.match(stylesheet, /backdrop-filter:\s*blur\(/);
+  assert.match(stylesheet, /rgba\(23,\s*23,\s*23,\s*0\./);
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {

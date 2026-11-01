@@ -1,11 +1,4 @@
 const { callRegistrationBackend } = require("../lib/registration-backend");
-const {
-  getJsonBody,
-  isAuthConfigured,
-  readSession,
-  requireSameOrigin,
-  setPrivateHeaders
-} = require("../lib/secretariat-security");
 
 const COMMITTEES = new Set(["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"]);
 const COMMITTEE_NAMES = {
@@ -29,11 +22,9 @@ module.exports = async function committeeAvailability(request, response) {
             entry.name !== COMMITTEE_NAMES[entry.committee] ||
             !Number.isInteger(entry.capacity) || entry.capacity < 0 ||
             !Number.isInteger(entry.approved) || entry.approved < 0 ||
-            !Number.isInteger(entry.displayedApproved) ||
-            entry.displayedApproved < 0 ||
-            entry.displayedApproved > entry.capacity ||
             !Number.isInteger(entry.available) || entry.available < 0 ||
             entry.available > entry.capacity ||
+            entry.available !== Math.max(0, entry.capacity - entry.approved) ||
             !["OPEN", "FULL"].includes(entry.status) ||
             entry.status !== (entry.available === 0 ? "FULL" : "OPEN") ||
             !Number.isInteger(entry.progress) || entry.progress < 0 ||
@@ -48,7 +39,6 @@ module.exports = async function committeeAvailability(request, response) {
         name: entry.name,
         capacity: entry.capacity,
         approved: entry.approved,
-        displayedApproved: entry.displayedApproved,
         available: entry.available,
         status: entry.status,
         progress: entry.progress
@@ -59,42 +49,7 @@ module.exports = async function committeeAvailability(request, response) {
     }
   }
 
-  if (request.method === "POST") {
-    setPrivateHeaders(response);
-    response.setHeader("Content-Type", "application/json; charset=utf-8");
-    const session = isAuthConfigured() && readSession(request);
-    if (!session) {
-      response.statusCode = 401;
-      return response.end(JSON.stringify({ error: "Authentication required." }));
-    }
-    if (!requireSameOrigin(request)) {
-      response.statusCode = 403;
-      return response.end(JSON.stringify({ error: "Request origin could not be verified." }));
-    }
-
-    const body = getJsonBody(request);
-    if (!body || !["clearSlots", "restoreSlots"].includes(body.action)) {
-      response.statusCode = 400;
-      return response.end(JSON.stringify({ error: "A valid action ('clearSlots' or 'restoreSlots') is required." }));
-    }
-
-    try {
-      const payload = {
-        actor: session.username
-      };
-      if (body.capacities) {
-        payload.capacities = body.capacities;
-      }
-      const result = await callRegistrationBackend(body.action, payload);
-      response.statusCode = 200;
-      return response.end(JSON.stringify(result));
-    } catch (error) {
-      response.statusCode = error.statusCode || 502;
-      return response.end(JSON.stringify({ error: error.message }));
-    }
-  }
-
-  response.setHeader("Allow", "GET, POST");
+  response.setHeader("Allow", "GET");
   response.statusCode = 405;
   return response.end(JSON.stringify({ error: "Method not allowed." }));
 };

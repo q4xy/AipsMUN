@@ -51,9 +51,9 @@ module.exports = async function registrationHandler(request, response) {
     return response.end(JSON.stringify({ error: "A request body is required." }));
   }
 
-  if (body.action === "clearResponse") {
+  if (body.action === "removeRegistration") {
     try {
-      const result = await callRegistrationBackend("clearResponse", {
+      const result = await callRegistrationBackend("removeRegistration", {
         id,
         actor: session.username
       });

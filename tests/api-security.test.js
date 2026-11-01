@@ -222,11 +222,11 @@ test("public availability endpoint returns only the approved aggregate allowlist
       json: async () => ({
         ok: true,
         data: [
-          { committee: "UNSC", name: "United Nations Security Council", capacity: 20, approved: 0, displayedApproved: 0, available: 20, status: "OPEN", progress: 0, delegates: ["private"] },
-          { committee: "ECOSOC", name: "Economic and Social Council", capacity: 20, approved: 0, displayedApproved: 0, available: 20, status: "OPEN", progress: 0 },
-          { committee: "CCC", name: "Continuous Crisis Committee", capacity: 20, approved: 0, displayedApproved: 0, available: 20, status: "OPEN", progress: 0 },
-          { committee: "IPJ", name: "Investigative Print Journalism", capacity: 10, approved: 0, displayedApproved: 0, available: 10, status: "OPEN", progress: 0 },
-          { committee: "IPP", name: "International Press Photography", capacity: 6, approved: 0, displayedApproved: 0, available: 6, status: "OPEN", progress: 0 }
+          { committee: "UNSC", name: "United Nations Security Council", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0, delegates: ["private"] },
+          { committee: "ECOSOC", name: "Economic and Social Council", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
+          { committee: "CCC", name: "Continuous Crisis Committee", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
+          { committee: "IPJ", name: "Investigative Print Journalism", capacity: 10, approved: 0, available: 10, status: "OPEN", progress: 0 },
+          { committee: "IPP", name: "International Press Photography", capacity: 6, approved: 0, available: 6, status: "OPEN", progress: 0 }
         ]
       })
     };
@@ -241,7 +241,7 @@ test("public availability endpoint returns only the approved aggregate allowlist
     assert.equal(data.length, 5);
     assert.deepEqual(
       Object.keys(data[0]).sort(),
-      ["approved", "available", "capacity", "committee", "displayedApproved", "name", "progress", "status"].sort()
+      ["approved", "available", "capacity", "committee", "name", "progress", "status"].sort()
     );
     assert.equal("delegates" in data[0], false);
   } finally {

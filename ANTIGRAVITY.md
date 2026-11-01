@@ -1,5 +1,11 @@
 # Antigravity Development Log
 
+> **Current-state note:** This is a historical log of an earlier dashboard version.
+> Clear Slots, Restore Slots, and the standalone committee-details page described
+> below have since been removed. The current dashboard uses authenticated,
+> same-page committee filtering and persistent Remove Registration. See
+> `REGISTRATION_SETUP.md` for current setup and behavior.
+
 ## CHAT 1: Complete Secretariat Dashboard Upgrade (White & Black Design, Clear Slots Fix, and Dedicated View Response Redesign)
 
 ### 1. Overview & Objectives

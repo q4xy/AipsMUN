@@ -30,16 +30,15 @@ included in this repository.
    ECOSOC, CCC, IPJ, or IPP. The script recognizes common full committee names.
    Unrecognized/ambiguous values are retained as `UNASSIGNED` and cannot be
    approved until the form answer or mapping is corrected.
-7. The configured capacities start at 20, 20, 20, 10, and 6. **Restore Slots**
-   reopens registration and resets those five capacities to those baselines;
-   available slots are calculated from the approved registrations. **Clear
-   Slots** sets the persistent `registrationClosed` setting without modifying
-   registration decisions or delegate responses; its displayed committee
-   counters are zero until slots are restored. **Clear Response** archives only
+7. The configured capacities start at 20, 20, 20, 10, and 6; available slots
+   are calculated as capacity minus approved registrations. The Secretariat
+   dashboard has no slot reset controls. **Remove Registration** archives only
    the selected registration from active Secretariat views using deletion
    metadata in the `Registrations` sheet. The original form response tab,
    UUID, response data, and decision are retained, and the response key
-   continues to prevent sync from re-importing the archived record. Restrict
+   continues to prevent sync from re-importing the archived record. Committee
+   cards filter the current authenticated dashboard page; committee details
+   come from the authenticated `/api/committee-details` route. Restrict
    spreadsheet viewing and editing to the form owner and authorized Secretariat
    administrators; do not enable public or link sharing.
 
@@ -77,8 +76,8 @@ environment variables. Admin sessions are signed, `HttpOnly`, `SameSite`
 cookies with an eight-hour expiry; private API responses are not cacheable.
 
 The `/aipsmun2026` route serves the login page. Its registration data is fetched
-only from authenticated API routes. Committee detail tabs also fetch only from
-an authenticated API route. The public `/api/committee-availability` route
+only from authenticated API routes. Committee details are fetched on the same
+page and only from an authenticated API route. The public `/api/committee-availability` route
 returns committee aggregates only; it never includes form responses.
 
 ## 4. Initial state and verification
