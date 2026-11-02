@@ -441,11 +441,12 @@ test("manual approval saves the allocation, returns a populated email, and never
 
   assert.equal(result.data.unchanged, false);
   assert.equal(result.data.registration.status, "APPROVED");
-  assert.equal(result.data.registration.notificationStatus, "SKIPPED");
+  assert.equal(result.data.registration.notificationStatus, "MANUAL_COMPOSE_OPENED");
   assert.equal(result.data.registration.notificationError,
-    "Manual email selected; no automated email was sent.");
+    "Gmail compose opened; email delivery is unconfirmed.");
   assert.equal(result.data.manualEmail.to, "one@example.test");
-  assert.equal(result.data.manualEmail.subject, "AIPS MUN 2026 | Participation Confirmed");
+  assert.equal(result.data.manualEmail.subject,
+    "AIPS MUN 2026 | Registration Approval Confirmation");
   assert.match(result.data.manualEmail.body, /Dear Delegate One,/);
   assert.match(result.data.manualEmail.body, /COMMITTEE: United Nations Security Council/);
   assert.match(result.data.manualEmail.body, /ALLOCATED COUNTRY: United states of america/);
@@ -454,7 +455,36 @@ test("manual approval saves the allocation, returns a populated email, and never
   assert.equal(repeated.data.unchanged, true);
   assert.equal(repeated.data.manualEmail.body, result.data.manualEmail.body);
   assert.equal(harness.sentEmails.length, 0);
-  assert.ok(harness.auditLog().some(entry => entry.action === "EMAIL_NOTIFICATION_SKIPPED"));
+  assert.ok(harness.auditLog().some(entry =>
+    entry.action === "EMAIL_NOTIFICATION_MANUAL_COMPOSE_OPENED"
+  ));
+});
+
+test("manual rejection records an unconfirmed Gmail compose and never sends automatically", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+  const result = harness.post("decide", {
+    id: registration.id,
+    status: "REJECTED",
+    notificationMethod: "MANUAL",
+    actor: "Secretariat Administrator"
+  });
+
+  assert.equal(result.data.registration.status, "REJECTED");
+  assert.equal(result.data.registration.notificationStatus, "MANUAL_COMPOSE_OPENED");
+  assert.equal(result.data.manualEmail.to, "one@example.test");
+  assert.equal(result.data.manualEmail.subject,
+    "AIPS MUN 2026 | Registration Rejection Notice");
+  assert.match(result.data.manualEmail.body, /YOUR APPLICATION STATUS\nREJECTED/);
+  assert.match(result.data.manualEmail.body, /not been approved/i);
+  assert.match(result.data.manualEmail.body, /Delegate One/);
+  assert.match(result.data.manualEmail.body, /00000000-0000-4000-8000-000000000001/);
+  assert.equal(harness.sentEmails.length, 0);
+  assert.ok(harness.auditLog().some(entry =>
+    entry.action === "EMAIL_NOTIFICATION_MANUAL_COMPOSE_OPENED" &&
+    entry.details.includes("REJECTED")
+  ));
 });
 
 test("IPJ and IPP approvals use committee capacity without country allocations", () => {
@@ -883,7 +913,8 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(script, /\/api\/committee-details\?committee=/);
   assert.match(script, /window\.location\.hash/);
   assert.match(script, /new Set\(\["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"\]\)/);
-  assert.doesNotMatch(script, /window\.open\(/);
+  assert.match(script, /window\.open\("about:blank", "_blank"\)/);
+  assert.match(script, /new URL\("https:\/\/mail\.google\.com\/mail\/"\)/);
   assert.match(script, /Registration ID/);
   assert.match(script, /Registration date/);
   assert.match(script, /body: JSON\.stringify\(\{ action: "removeRegistration"/);
@@ -905,7 +936,7 @@ test("approval popup presents the delegate's two actual preferences and requires
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
   assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
-  assert.match(script, /reject\.addEventListener\("click", \(\) => decide\(registration, "REJECTED"\)\)/);
+  assert.match(script, /reject\.addEventListener\("click", \(\) => openRejectionNotificationDialog\(registration\)\)/);
   assert.match(script, /getCommitteePreferences\(registration\.responses\)/);
   assert.match(script, /label: "1st Preference"/);
   assert.match(script, /label: "2nd Preference"/);
@@ -920,9 +951,11 @@ test("approval popup presents the delegate's two actual preferences and requires
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
   assert.match(script, /fillSlotOptions\(country\)/);
   assert.match(script, /Choose Email Notification Method/);
-  assert.match(script, /Manual Email \(Copy\)/);
+  assert.match(script, /Manual Email \(Open Gmail\)/);
+  assert.match(script, /createGmailComposeUrl/);
+  assert.match(script, /view:\s*"cm"/);
   assert.match(script, /notificationMethod/);
-  assert.match(script, /navigator\.clipboard\?\.writeText/);
+  assert.doesNotMatch(script, /navigator\.clipboard/);
   assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);
   const closeModal = script.match(/function closeModal\(\) \{([\s\S]*?)\n    \}/);
   assert.ok(closeModal);

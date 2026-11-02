@@ -91,10 +91,10 @@ module.exports = async function registrationHandler(request, response) {
     : body.notificationMethod;
   const usesCountryAllocation =
     !COMMITTEES_WITHOUT_COUNTRY_ALLOCATION.has(committee.toUpperCase());
-  if (body.status === "APPROVED" &&
+  if (["APPROVED", "REJECTED"].includes(body.status) &&
       !["AUTOMATED", "MANUAL"].includes(notificationMethod)) {
     response.statusCode = 400;
-    return response.end(JSON.stringify({ error: "Select a valid approval email notification method." }));
+    return response.end(JSON.stringify({ error: "Select a valid email notification method." }));
   }
   if (body.status === "APPROVED" && !committee) {
     response.statusCode = 400;
@@ -117,7 +117,9 @@ module.exports = async function registrationHandler(request, response) {
       id,
       status: body.status,
       ...(body.status === "APPROVED" ? { committee } : {}),
-      ...(body.status === "APPROVED" ? { notificationMethod } : {}),
+      ...(body.status === "APPROVED" || body.status === "REJECTED"
+        ? { notificationMethod }
+        : {}),
       ...(body.status === "APPROVED" && usesCountryAllocation ? {
         country: body.country.trim(),
         allocationSlot: body.allocationSlot.trim()

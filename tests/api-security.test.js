@@ -219,7 +219,7 @@ test("authenticated dashboard loads registrations and submits individual decisio
             allocationSlot: "Delegate",
             notificationMethod: "MANUAL"
           }
-        : { status };
+        : { status, notificationMethod: "MANUAL" };
       await decision({
         method: "POST",
         headers: {
@@ -292,6 +292,7 @@ test("authenticated dashboard loads registrations and submits individual decisio
     assert.equal(backendCalls[1].country, "India");
     assert.equal(backendCalls[1].allocationSlot, "Delegate");
     assert.equal(backendCalls[1].notificationMethod, "MANUAL");
+    assert.equal(backendCalls[2].notificationMethod, "MANUAL");
     assert.equal("committee" in backendCalls[2], false);
     for (const index of [3, 4]) {
       assert.equal(backendCalls[index].committee, index === 3 ? "IPJ" : "IPP");
