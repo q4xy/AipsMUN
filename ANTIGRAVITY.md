@@ -24,7 +24,7 @@ This session performed a complete visual transformation and core functional upgr
    - **Safeguards**: Does not delete registrations, does not delete approved delegates, does not change registration statuses, does not delete responses, and does not silently revoke committee allocations.
    - **Persistent Server-Side Setting**: Stored as `registrationClosed = "true"` in the `Config` sheet in Google Apps Script. Availability remains zero after dashboard and website refresh.
    - **Public Availability API**: `/api/committee-availability` reflects zero available slots (`available: 0`, `status: "FULL"`) while registration is closed.
-   - **Restore Slots Action**: Added a separate *Restore Slots* button and confirmation dialog that reopens registration (`registrationClosed = "false"`) and resets capacities to configured baselines (UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 10, IPP: 6). Available slots are dynamically calculated as `Math.max(0, capacity - approved)`.
+   - **Restore Slots Action**: Added a separate *Restore Slots* button and confirmation dialog that reopens registration (`registrationClosed = "false"`) and resets capacities to configured baselines (UNSC: 20, ECOSOC: 20, CCC: 20, IPJ: 6, IPP: 6). Available slots are dynamically calculated as `Math.max(0, capacity - approved)`.
    - **Audit Logging & Confirmation**: Requires confirmation dialogs and permanently records both actions in the `AuditLog` sheet.
 
 3. **View Response — Complete Redesign**:

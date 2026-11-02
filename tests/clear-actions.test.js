@@ -199,7 +199,7 @@ test("slot mutation actions are decommissioned in Apps Script", () => {
     actor: "Admin"
   });
   assert.equal(approval.ok, true);
-  assert.equal(harness.post("availability").data[0].available, 29);
+  assert.equal(harness.post("availability").data[0].available, 19);
 
   for (const action of ["clearSlots", "restoreSlots"]) {
     const result = harness.post(action, { actor: "Admin" });

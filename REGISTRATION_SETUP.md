@@ -38,7 +38,7 @@ included in this repository.
    the response. This final assignment drives capacity counts, committee lists,
    and approval email content; the original Form Responses data remains
    unchanged.
-7. The configured capacities start at 30, 20, 20, 10, and 6; available slots
+7. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
    the selected registration from active Secretariat views using deletion
@@ -49,9 +49,9 @@ included in this repository.
    come from the authenticated `/api/committee-details` route. Restrict
    spreadsheet viewing and editing to the form owner and authorized Secretariat
    administrators; do not enable public or link sharing.
-   The UNSC capacity is 30. On deployment, schema initialization migrates an
-   existing legacy default of `capacity.UNSC = 20` to `30`; any other configured
-   capacity value is preserved.
+   On deployment, schema initialization migrates the former default capacities
+   `capacity.UNSC = 30` and `capacity.IPJ = 10` to `20` and `6`, respectively;
+   other configured capacity values are preserved.
    The `Config` tab also stores `countryMatrix.ECOSOC`, `countryMatrix.UNSC`,
    and `countryMatrix.CCC` as JSON country/slot lists. `installRegistrationSync`
    initializes these values from the supplied workbook structure only when the

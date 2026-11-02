@@ -27,10 +27,10 @@ const AUDIT_HEADERS = [
 ];
 
 const DEFAULT_CAPACITIES = {
-  UNSC: 30,
+  UNSC: 20,
   ECOSOC: 20,
   CCC: 20,
-  IPJ: 10,
+  IPJ: 6,
   IPP: 6
 };
 
@@ -1220,16 +1220,21 @@ function ensureSchema_() {
     }
   });
   ensureDefaultCountriesInConfig_();
-  if (Number(configured["capacity.UNSC"]) === 20) {
+  const legacyCapacityDefaults = { UNSC: 30, IPJ: 10 };
+  Object.keys(legacyCapacityDefaults).forEach(function (committee) {
+    const key = "capacity." + committee;
+    if (Number(configured[key]) !== legacyCapacityDefaults[committee]) return;
     const configLastRow = config.getLastRow();
     const configRows = config.getRange(2, 1, configLastRow - 1, 2).getValues();
-    const legacyUnscCapacityIndex = configRows.findIndex(function (row) {
-      return String(row[0]) === "capacity.UNSC" && Number(row[1]) === 20;
+    const capacityIndex = configRows.findIndex(function (row) {
+      return String(row[0]) === key &&
+        Number(row[1]) === legacyCapacityDefaults[committee];
     });
-    if (legacyUnscCapacityIndex >= 0) {
-      config.getRange(legacyUnscCapacityIndex + 2, 2).setValues([[30]]);
+    if (capacityIndex >= 0) {
+      config.getRange(capacityIndex + 2, 2)
+        .setValues([[DEFAULT_CAPACITIES[committee]]]);
     }
-  }
+  });
 
   let audit = spreadsheet.getSheetByName("AuditLog");
   if (!audit) audit = spreadsheet.insertSheet("AuditLog");

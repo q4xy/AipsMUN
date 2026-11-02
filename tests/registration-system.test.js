@@ -190,10 +190,10 @@ test("empty installation reports zero approved registrations and only aggregate 
       [committee, name, capacity, approved, available, status, progress]
     ),
     [
-      ["UNSC", "United Nations Security Council", 30, 0, 30, "OPEN", 0],
+      ["UNSC", "United Nations Security Council", 20, 0, 20, "OPEN", 0],
       ["ECOSOC", "Economic and Social Council", 20, 0, 20, "OPEN", 0],
       ["CCC", "Continuous Crisis Committee", 20, 0, 20, "OPEN", 0],
-      ["IPJ", "Investigative Print Journalism", 10, 0, 10, "OPEN", 0],
+      ["IPJ", "Investigative Print Journalism", 6, 0, 6, "OPEN", 0],
       ["IPP", "International Press Photography", 6, 0, 6, "OPEN", 0]
     ]
   );
@@ -340,17 +340,24 @@ test("UNSC country can be allotted once to Delegate A and once to Delegate B, bu
   assert.deepEqual(country.slots.map(slot => slot.status), ["ALLOTTED", "ALLOTTED"]);
 });
 
-test("schema upgrade changes the legacy default UNSC capacity from 20 to 30", () => {
+test("schema upgrade migrates legacy UNSC and IPJ defaults to the current capacities", () => {
   const harness = createHarness();
   const config = harness.sheets.get("Config");
   const unscCapacityRow = config.rows.findIndex(row => row[0] === "capacity.UNSC");
-  config.getRange(unscCapacityRow + 1, 2).setValues([[20]]);
+  const ipjCapacityRow = config.rows.findIndex(row => row[0] === "capacity.IPJ");
+  config.getRange(unscCapacityRow + 1, 2).setValues([[30]]);
+  config.getRange(ipjCapacityRow + 1, 2).setValues([[10]]);
 
   harness.context.ensureSchema_();
 
-  assert.equal(config.rows[unscCapacityRow][1], 30);
-  assert.equal(harness.post("availability").data.find(item => item.committee === "UNSC").capacity, 30);
-  assert.equal(harness.post("availability").data.find(item => item.committee === "UNSC").available, 30);
+  assert.equal(config.rows[unscCapacityRow][1], 20);
+  assert.equal(config.rows[ipjCapacityRow][1], 6);
+  const availability = harness.post("availability").data;
+  assert.equal(availability.find(item => item.committee === "UNSC").capacity, 20);
+  assert.equal(availability.find(item => item.committee === "UNSC").available, 20);
+  assert.equal(availability.find(item => item.committee === "IPJ").capacity, 6);
+  assert.equal(availability.find(item => item.committee === "IPJ").available, 6);
+  assert.equal(availability.find(item => item.committee === "IPP").capacity, 6);
 });
 
 test("legacy spreadsheet registration headers are upgraded without changing existing records", () => {
