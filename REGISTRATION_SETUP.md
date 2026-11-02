@@ -17,15 +17,23 @@ included in this repository.
    `REGISTRATION_BACKEND_TOKEN` with a newly generated, high-entropy secret.
    Use the *same* secret for the Vercel environment variable of that name.
    Never put this value in a sheet cell or browser code.
-4. Run `installRegistrationSync` once from the Apps Script editor and approve
-   the spreadsheet/trigger permissions. This creates the `Registrations` and
-   `Config` tabs and installs an on-form-submit trigger. New submissions are
-   copied as `PENDING`; they are never automatically approved.
-5. In `Config`, set `formResponsesSheetName` to the exact tab name containing
-   the linked form responses. Run `syncExistingResponses` once to import prior
-   responses as `PENDING`. Re-running it is safe: the source spreadsheet, tab,
-   and row identify each response, so an imported response is not duplicated.
-6. Confirm the form has a selected committee/track field whose header includes
+4. Confirm the linked response tab is named `Form Responses 1` (or set
+   `formResponsesSheetName` in `Config` to its exact name). In Apps Script,
+   select and run `installRegistrationSync`; approve spreadsheet and trigger
+   permissions. This initializes the schema and installs or repairs the
+   spreadsheet form-submit trigger. Run `verifyRegistrationSync` and confirm
+   it reports one matching trigger and the expected number of pending imports.
+   The trigger writes new records as `PENDING`; it never makes decisions.
+5. Run `syncExistingResponses` to backfill missing historical form responses.
+   It reports examined, imported, and already-present counts. It is safe to
+   rerun: the source spreadsheet, response tab, and row form a stable unique
+   response key, while existing decisions and allocation data are left intact.
+6. To deploy backend changes, in Apps Script choose **Deploy → Manage
+   deployments**, edit the existing web app deployment, select **New version**,
+   and deploy. Keep its existing access and execution settings. The installed
+   spreadsheet trigger uses the saved project code and does not require a web
+   app URL change.
+7. Confirm the form has a selected committee/track field whose header includes
    “committee”, “track”, or “press corps”, and whose answer identifies UNSC,
    ECOSOC, CCC, IPJ, or IPP. The script recognizes common full committee names.
    Unrecognized/ambiguous values are retained as `UNASSIGNED` and cannot be
@@ -38,7 +46,7 @@ included in this repository.
    the response. This final assignment drives capacity counts, committee lists,
    and approval email content; the original Form Responses data remains
    unchanged.
-7. The configured capacities start at 20, 20, 20, 6, and 6; available slots
+8. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
    the selected registration from active Secretariat views using deletion
@@ -65,7 +73,7 @@ included in this repository.
    `ALLOTTED` from the saved registration record; Apps Script serializes
    allocation requests with the existing script lock and validates the current
    Config matrix before saving.
-8. For decision emails, sign in to Apps Script as the account that is already
+9. For decision emails, sign in to Apps Script as the account that is already
    authorized to send Secretariat mail and run `authorizeEmailNotifications`
    once to grant Gmail sending permission. Apps Script uses that execution
    account as the actual sender: the code does not set a custom `From` address,

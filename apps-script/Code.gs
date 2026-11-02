@@ -90,19 +90,39 @@ function doPost(event) {
 }
 
 function installRegistrationSync() {
-  ensureSchema_();
-  const spreadsheet = SpreadsheetApp.getActive();
-  ScriptApp.getProjectTriggers()
-    .filter(function (trigger) {
+  return withScriptLock_(function () {
+    const spreadsheet = SpreadsheetApp.getActive();
+    ensureSchema_();
+    const responseSheet = formResponseSheet_(spreadsheet);
+    const triggers = ScriptApp.getProjectTriggers().filter(function (trigger) {
       return trigger.getHandlerFunction() === "onRegistrationFormSubmit";
-    })
-    .forEach(function (trigger) {
-      ScriptApp.deleteTrigger(trigger);
     });
-  ScriptApp.newTrigger("onRegistrationFormSubmit")
-    .forSpreadsheet(spreadsheet)
-    .onFormSubmit()
-    .create();
+    let matchingTrigger = false;
+    let removedTriggerCount = 0;
+    triggers.forEach(function (trigger) {
+      const matches = trigger.getEventType() === ScriptApp.EventType.ON_FORM_SUBMIT &&
+        trigger.getTriggerSourceId() === spreadsheet.getId();
+      if (matches && !matchingTrigger) {
+        matchingTrigger = true;
+      } else {
+        ScriptApp.deleteTrigger(trigger);
+        removedTriggerCount += 1;
+      }
+    });
+    if (!matchingTrigger) {
+      ScriptApp.newTrigger("onRegistrationFormSubmit")
+        .forSpreadsheet(spreadsheet)
+        .onFormSubmit()
+        .create();
+    }
+    console.log(JSON.stringify({
+      event: "registration_sync_trigger_installed",
+      sourceSheet: responseSheet.getName(),
+      created: !matchingTrigger,
+      removedDuplicateOrMisconfiguredTriggers: removedTriggerCount
+    }));
+    return verifyRegistrationSync_();
+  });
 }
 
 function authorizeEmailNotifications() {
@@ -116,35 +136,117 @@ function onRegistrationFormSubmit(event) {
   if (!event || !event.range) {
     throw new Error("The spreadsheet form-submit event is missing its response row.");
   }
-  withScriptLock_(function () {
+  return withScriptLock_(function () {
+    const spreadsheet = SpreadsheetApp.getActive();
+    const responseSheet = formResponseSheet_(spreadsheet);
+    const source = event.range.getSheet();
+    if (source.getSheetId() !== responseSheet.getSheetId()) {
+      console.log(JSON.stringify({
+        event: "registration_sync_ignored",
+        reason: "unexpected_response_sheet"
+      }));
+      return false;
+    }
     ensureSchema_();
-    importResponseRow_(event.range.getSheet(), event.range.getRow());
+    const imported = importResponseRow_(source, event.range.getRow());
+    console.log(JSON.stringify({
+      event: "registration_sync_form_submit",
+      imported: imported,
+      row: event.range.getRow()
+    }));
+    return imported;
   });
 }
 
 function syncExistingResponses() {
-  const spreadsheet = SpreadsheetApp.getActive();
-  const config = readConfig_();
-  const sheetName = String(config.formResponsesSheetName || "").trim();
-  if (!sheetName) {
-    throw new Error(
-      'Set "formResponsesSheetName" in the Config sheet to the exact linked form-response tab name before importing existing responses.'
-    );
-  }
-  const source = spreadsheet.getSheetByName(sheetName);
-  if (!source) {
-    throw new Error('No response tab named "' + sheetName + '" was found.');
-  }
-
-  withScriptLock_(function () {
+  return withScriptLock_(function () {
+    const spreadsheet = SpreadsheetApp.getActive();
     ensureSchema_();
+    const source = formResponseSheet_(spreadsheet);
     const knownResponseKeys = readKnownResponseKeys_();
     const lastRow = source.getLastRow();
-    if (lastRow < 2) return;
-    for (let row = 2; row <= lastRow; row += 1) {
-      importResponseRow_(source, row, knownResponseKeys);
+    const lastColumn = source.getLastColumn();
+    if (lastRow < 2 || lastColumn < 1) {
+      const emptySummary = { sourceSheet: source.getName(), examined: 0, imported: 0, alreadyPresent: 0 };
+      console.log(JSON.stringify({ event: "registration_sync_backfill", ...emptySummary }));
+      return emptySummary;
     }
+    const headers = source.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+    const sourceRows = source.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
+    const registrationSheet = spreadsheet.getSheetByName("Registrations");
+    const registrationHeaders = registrationSheet.getRange(
+      1, 1, 1, registrationSheet.getLastColumn()
+    ).getDisplayValues()[0];
+    const pendingRows = [];
+    let examined = 0;
+    let responseCount = 0;
+    for (let row = 2; row <= lastRow; row += 1) {
+      examined += 1;
+      if (sourceRows[row - 2].every(function (value) { return value === ""; })) continue;
+      responseCount += 1;
+      const registrationRow = buildImportedRegistrationRow_(
+        source,
+        row,
+        headers,
+        sourceRows[row - 2],
+        knownResponseKeys,
+        registrationHeaders
+      );
+      if (registrationRow) pendingRows.push(registrationRow);
+    }
+    if (pendingRows.length) {
+      registrationSheet.getRange(
+        registrationSheet.getLastRow() + 1,
+        1,
+        pendingRows.length,
+        registrationHeaders.length
+      ).setValues(pendingRows);
+    }
+    const summary = {
+      sourceSheet: source.getName(),
+      examined: examined,
+      imported: pendingRows.length,
+      alreadyPresent: responseCount - pendingRows.length
+    };
+    console.log(JSON.stringify({ event: "registration_sync_backfill", ...summary }));
+    return summary;
   });
+}
+
+function verifyRegistrationSync() {
+  return withScriptLock_(function () {
+    ensureSchema_();
+    return verifyRegistrationSync_();
+  });
+}
+
+function verifyRegistrationSync_() {
+  const spreadsheet = SpreadsheetApp.getActive();
+  const source = formResponseSheet_(spreadsheet);
+  const matchingTriggers = ScriptApp.getProjectTriggers().filter(function (trigger) {
+    return trigger.getHandlerFunction() === "onRegistrationFormSubmit" &&
+      trigger.getEventType() === ScriptApp.EventType.ON_FORM_SUBMIT &&
+      trigger.getTriggerSourceId() === spreadsheet.getId();
+  });
+  const knownResponseKeys = readKnownResponseKeys_();
+  const lastRow = source.getLastRow();
+  const lastColumn = source.getLastColumn();
+  let pendingImportCount = 0;
+  if (lastRow > 1 && lastColumn > 0) {
+    const rows = source.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
+    rows.forEach(function (values, index) {
+      if (values.every(function (value) { return value === ""; })) return;
+      const responseKey = responseKeyForRow_(source, index + 2);
+      if (!knownResponseKeys.has(responseKey)) pendingImportCount += 1;
+    });
+  }
+  const result = {
+    sourceSheet: source.getName(),
+    matchingTriggerCount: matchingTriggers.length,
+    pendingImportCount: pendingImportCount
+  };
+  console.log(JSON.stringify({ event: "registration_sync_verification", ...result }));
+  return result;
 }
 
 function dispatchRequest_(request) {
@@ -989,45 +1091,106 @@ function importResponseRow_(source, rowNumber, knownResponseKeys) {
   if (rowNumber < 2 || lastColumn < 1) return false;
   const headers = source.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
   const values = source.getRange(rowNumber, 1, 1, lastColumn).getDisplayValues()[0];
-  if (values.every(function (value) { return value === ""; })) return false;
-
-  const responseKey = SpreadsheetApp.getActive().getId() + ":" +
-    source.getSheetId() + ":" + rowNumber;
   const existingKeys = knownResponseKeys || readKnownResponseKeys_();
-  if (existingKeys.has(responseKey)) return false;
   const registrationsSheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const registrationHeaders = registrationsSheet.getRange(
+    1, 1, 1, registrationsSheet.getLastColumn()
+  ).getDisplayValues()[0];
+  const row = buildImportedRegistrationRow_(
+    source,
+    rowNumber,
+    headers,
+    values,
+    existingKeys,
+    registrationHeaders
+  );
+  if (!row) return false;
+  registrationsSheet.getRange(
+    registrationsSheet.getLastRow() + 1,
+    1,
+    1,
+    registrationHeaders.length
+  ).setValues([row]);
+  return true;
+}
 
+function buildImportedRegistrationRow_(
+  source,
+  rowNumber,
+  sourceHeaders,
+  sourceValues,
+  knownResponseKeys,
+  registrationHeaders
+) {
+  if (!sourceValues || sourceValues.every(function (value) { return value === ""; })) return null;
+  if (!sourceHeaders.some(function (header) { return String(header || "").trim(); })) {
+    throw new Error("The form-response sheet is missing its header row.");
+  }
+  const responseKey = responseKeyForRow_(source, rowNumber);
+  if (knownResponseKeys.has(responseKey)) return null;
   const response = {};
-  headers.forEach(function (header, index) {
-    if (header) response[header] = values[index];
+  sourceHeaders.forEach(function (header, index) {
+    if (header) response[header] = sourceValues[index];
   });
-  const committee = committeeFromResponse_(response);
   const submittedAt = Object.keys(response).find(function (key) {
     return /timestamp|submitted at|submission time/i.test(key);
   });
-  const row = [
-    Utilities.getUuid(),
-    responseKey,
-    submittedAt ? response[submittedAt] : "",
-    committee,
-    JSON.stringify(response),
-    "PENDING",
-    "",
-    "",
-    "",
-    "",
-    "[]"
+  const registrationValues = {
+    id: Utilities.getUuid(),
+    responseKey: responseKey,
+    submittedAt: submittedAt ? response[submittedAt] : "",
+    committee: committeeFromResponse_(response),
+    responseJson: JSON.stringify(response),
+    status: "PENDING",
+    auditTrail: "[]"
+  };
+  const requiredHeaders = [
+    "id", "responseKey", "submittedAt", "committee", "responseJson", "status", "auditTrail"
   ];
-  registrationsSheet.appendRow(row);
-  existingKeys.add(responseKey);
-  return true;
+  const registrationHeaderSet = new Set(registrationHeaders);
+  const missingHeaders = requiredHeaders.filter(function (header) {
+    return !registrationHeaderSet.has(header);
+  });
+  if (missingHeaders.length) {
+    throw new Error("The Registrations sheet is missing required registration headers.");
+  }
+  const row = registrationHeaders.map(function (header) {
+    return Object.prototype.hasOwnProperty.call(registrationValues, header)
+      ? registrationValues[header]
+      : "";
+  });
+  knownResponseKeys.add(responseKey);
+  return row;
+}
+
+function responseKeyForRow_(source, rowNumber) {
+  const spreadsheet = source.getParent
+    ? source.getParent()
+    : SpreadsheetApp.getActive();
+  return spreadsheet.getId() + ":" + source.getSheetId() + ":" + rowNumber;
+}
+
+function formResponseSheet_(spreadsheet) {
+  const config = readConfig_();
+  const sheetName = String(config.formResponsesSheetName || "Form Responses 1").trim();
+  const source = spreadsheet.getSheetByName(sheetName);
+  if (!source) {
+    throw new Error('No form-response tab named "' + sheetName + '" was found.');
+  }
+  return source;
 }
 
 function readKnownResponseKeys_() {
   const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return new Set();
-  return new Set(sheet.getRange(2, 2, lastRow - 1, 1).getValues()
+  const lastColumn = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+  const responseKeyColumn = headers.indexOf("responseKey");
+  if (responseKeyColumn < 0) {
+    throw new Error("The Registrations sheet is missing the responseKey header.");
+  }
+  return new Set(sheet.getRange(2, responseKeyColumn + 1, lastRow - 1, 1).getValues()
     .map(function (row) { return String(row[0] || ""); })
     .filter(Boolean));
 }
@@ -1203,7 +1366,7 @@ function ensureSchema_() {
   }
   const configured = readConfig_();
   const defaults = Object.assign(
-    { formResponsesSheetName: "" },
+    { formResponsesSheetName: "Form Responses 1" },
     Object.keys(DEFAULT_CAPACITIES).reduce(function (result, committee) {
       result["capacity." + committee] = DEFAULT_CAPACITIES[committee];
       return result;

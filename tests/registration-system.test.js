@@ -18,6 +18,7 @@ class FakeSheet {
     this.frozenRows = 0;
   }
 
+  getName() { return this.name; }
   getSheetId() { return this.id; }
   getLastRow() {
     for (let index = this.rows.length - 1; index >= 0; index -= 1) {
@@ -82,6 +83,7 @@ function createHarness(options = {}) {
   sheets.set(formSheet.name, formSheet);
   let uuid = 0;
   let lockAcquisitions = 0;
+  const projectTriggers = [];
   const sentEmails = [];
   const createdDrafts = [];
   const context = {
@@ -127,6 +129,33 @@ function createHarness(options = {}) {
         releaseLock: () => {}
       })
     },
+    ScriptApp: {
+      EventType: { ON_FORM_SUBMIT: "ON_FORM_SUBMIT" },
+      getProjectTriggers: () => projectTriggers.slice(),
+      deleteTrigger: (trigger) => {
+        const index = projectTriggers.indexOf(trigger);
+        if (index >= 0) projectTriggers.splice(index, 1);
+      },
+      newTrigger: (handler) => {
+        let spreadsheet;
+        return {
+          forSpreadsheet(value) {
+            spreadsheet = value;
+            return this;
+          },
+          onFormSubmit() { return this; },
+          create() {
+            const trigger = {
+              getHandlerFunction: () => handler,
+              getEventType: () => "ON_FORM_SUBMIT",
+              getTriggerSourceId: () => spreadsheet.getId()
+            };
+            projectTriggers.push(trigger);
+            return trigger;
+          }
+        };
+      }
+    },
     ContentService: {
       MimeType: { JSON: "application/json" },
       createTextOutput: (content) => ({
@@ -168,6 +197,7 @@ function createHarness(options = {}) {
     sentEmails,
     createdDrafts,
     getLockAcquisitions: () => lockAcquisitions,
+    triggers: () => projectTriggers,
     registrations: () => vm.runInContext(
       'readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"))',
       context
@@ -201,6 +231,70 @@ test("empty installation reports zero approved registrations and only aggregate 
     Object.keys(result.data[0]).sort(),
     ["approved", "available", "capacity", "committee", "name", "progress", "status"].sort()
   );
+});
+
+test("registration sync installs one spreadsheet trigger and safely backfills Form Responses 1", () => {
+  const harness = createHarness();
+  const headers = harness.formSheet.rows[0].slice().reverse();
+  harness.formSheet.rows = [
+    headers,
+    ...harness.formSheet.rows.slice(1).map((row) =>
+      headers.map((header) => row[harness.formSheet.rows[0].indexOf(header)])
+    )
+  ];
+
+  const installed = harness.context.installRegistrationSync();
+  assert.equal(installed.sourceSheet, "Form Responses 1");
+  assert.equal(installed.matchingTriggerCount, 1);
+  assert.equal(installed.pendingImportCount, 5);
+  harness.context.installRegistrationSync();
+  assert.equal(harness.triggers().length, 1);
+
+  const backfill = harness.context.syncExistingResponses();
+  assert.equal(backfill.examined, 5);
+  assert.equal(backfill.imported, 5);
+  assert.equal(backfill.alreadyPresent, 0);
+  assert.equal(harness.registrations().length, 5);
+  assert.ok(harness.registrations().every((registration) => registration.status === "PENDING"));
+  assert.equal(harness.registrations()[0].responses["Delegate name"], "Delegate One");
+  assert.equal(harness.post("registrations", { status: "PENDING" }).data.registrations.length, 5);
+
+  const repeatedBackfill = harness.context.syncExistingResponses();
+  assert.equal(repeatedBackfill.imported, 0);
+  assert.equal(repeatedBackfill.alreadyPresent, 5);
+  assert.equal(harness.context.verifyRegistrationSync().pendingImportCount, 0);
+});
+
+test("registration backfill preserves existing decisions, audit history, and allocations", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const sheet = harness.sheets.get("Registrations");
+  const headerIndex = (header) => sheet.rows[0].indexOf(header);
+  const preservedValues = {
+    status: "APPROVED",
+    approvedAt: "2026-10-02T10:00:00.000Z",
+    approvedBy: "Secretariat Administrator",
+    auditTrail: '[{"action":"APPROVED"}]',
+    allocatedCountry: "India",
+    allocationSlot: "Delegate A",
+    notificationStatus: "SENT"
+  };
+  Object.entries(preservedValues).forEach(([header, value]) => {
+    sheet.rows[1][headerIndex(header)] = value;
+  });
+
+  const summary = harness.context.syncExistingResponses();
+  assert.equal(summary.imported, 4);
+  assert.equal(harness.registrations().length, 5);
+  const existing = harness.registrations().find((registration) =>
+    registration.responseKey.endsWith(":42:2")
+  );
+  Object.entries(preservedValues).forEach(([key, value]) => {
+    assert.deepEqual(existing[key], key === "auditTrail" ? JSON.parse(value) : value);
+  });
+  assert.equal(harness.registrations().filter((registration) =>
+    registration.status === "PENDING"
+  ).length, 4);
 });
 
 test("country matrix matches workbook countries and preserves single- and dual-delegate structures", () => {
