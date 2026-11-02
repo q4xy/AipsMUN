@@ -18,6 +18,7 @@ class FakeSheet {
     this.frozenRows = 0;
   }
 
+  getName() { return this.name; }
   getSheetId() { return this.id; }
   getLastRow() {
     for (let index = this.rows.length - 1; index >= 0; index -= 1) {
@@ -82,6 +83,9 @@ function createHarness() {
   let uuid = 0;
   let lockAcquisitions = 0;
   const sentEmails = [];
+  const scriptProperties = new Map([
+    ["REGISTRATION_BACKEND_TOKEN", "test-only-backend-token"]
+  ]);
   const context = {
     console,
     Date,
@@ -101,8 +105,19 @@ function createHarness() {
     },
     SpreadsheetApp: { getActive: () => registrationsSpreadsheet },
     PropertiesService: {
-      getScriptProperties: () => ({ getProperty: () => "test-only-backend-token" })
+      getScriptProperties: () => ({
+        getProperty: (key) => scriptProperties.get(key) || null,
+        setProperty: (key, value) => {
+          scriptProperties.set(key, String(value));
+          return this;
+        },
+        deleteProperty: (key) => {
+          scriptProperties.delete(key);
+          return this;
+        }
+      })
     },
+    MailApp: { sendEmail() {} },
     Session: {
       getEffectiveUser: () => ({ getEmail: () => "saravanan.1968@zionschool.ac.in" })
     },
@@ -114,6 +129,10 @@ function createHarness() {
         waitLock: () => { lockAcquisitions += 1; },
         releaseLock: () => {}
       })
+    },
+    ScriptApp: {
+      EventType: { ON_FORM_SUBMIT: "ON_FORM_SUBMIT", CLOCK: "CLOCK" },
+      getProjectTriggers: () => []
     },
     ContentService: {
       MimeType: { JSON: "application/json" },

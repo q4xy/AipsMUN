@@ -22,18 +22,30 @@ included in this repository.
    select and run `installRegistrationSync`; approve spreadsheet and trigger
    permissions. This initializes the schema and installs or repairs the
    spreadsheet form-submit trigger. Run `verifyRegistrationSync` and confirm
-   it reports one matching trigger and the expected number of pending imports.
-   The trigger writes new records as `PENDING`; it never makes decisions.
+   it reports one matching trigger, one five-minute monitor trigger, and the
+   expected number of pending imports. The form trigger writes new records as
+   `PENDING`; it never makes decisions.
 5. Run `syncExistingResponses` to backfill missing historical form responses.
    It reports examined, imported, and already-present counts. It is safe to
-   rerun: the source spreadsheet, response tab, and row form a stable unique
-   response key, while existing decisions and allocation data are left intact.
+   rerun: a stable fingerprint of the response content prevents duplicate
+   imports even if rows move, while existing decisions and allocations remain
+   intact.
 6. To deploy backend changes, in Apps Script choose **Deploy → Manage
    deployments**, edit the existing web app deployment, select **New version**,
    and deploy. Keep its existing access and execution settings. The installed
    spreadsheet trigger uses the saved project code and does not require a web
    app URL change.
-7. Confirm the form has a selected committee/track field whose header includes
+7. For System Health alerts, add `REGISTRATION_HEALTH_ALERT_EMAIL` in Apps
+   Script **Project Settings → Script properties** using an authorized
+   Secretariat administrator address. Run `authorizeRegistrationHealthAlerts`
+   once to grant mail permission. `installRegistrationSync` installs the
+   five-minute health monitor; `verifyRegistrationSync` reports its status.
+   The monitor checks source/destination connectivity, both triggers, and
+   missing response fingerprints without exposing delegate data. Deploy the
+   website/API changes through the existing Vercel deployment workflow; no new
+   endpoint is public, and the System Health API requires the existing admin
+   session.
+8. Confirm the form has a selected committee/track field whose header includes
    “committee”, “track”, or “press corps”, and whose answer identifies UNSC,
    ECOSOC, CCC, IPJ, or IPP. The script recognizes common full committee names.
    Unrecognized/ambiguous values are retained as `UNASSIGNED` and cannot be
@@ -46,7 +58,7 @@ included in this repository.
    the response. This final assignment drives capacity counts, committee lists,
    and approval email content; the original Form Responses data remains
    unchanged.
-8. The configured capacities start at 20, 20, 20, 6, and 6; available slots
+9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
    the selected registration from active Secretariat views using deletion
@@ -73,7 +85,7 @@ included in this repository.
    `ALLOTTED` from the saved registration record; Apps Script serializes
    allocation requests with the existing script lock and validates the current
    Config matrix before saving.
-9. For decision emails, sign in to Apps Script as the account that is already
+10. For decision emails, sign in to Apps Script as the account that is already
    authorized to send Secretariat mail and run `authorizeEmailNotifications`
    once to grant Gmail sending permission. Apps Script uses that execution
    account as the actual sender: the code does not set a custom `From` address,

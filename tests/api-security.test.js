@@ -25,6 +25,7 @@ test("private portal APIs reject requests without a signed administrator session
   const registrations = require("../api/registrations");
   const decision = require("../api/registrations/[id]");
   const committeeDetails = require("../api/committee-details");
+  const systemHealth = require("../api/system-health");
 
   const authResponse = createResponse();
   auth({ method: "GET", headers: {} }, authResponse);
@@ -56,6 +57,104 @@ test("private portal APIs reject requests without a signed administrator session
   }, committeeResponse);
   assert.equal(committeeResponse.statusCode, 401);
   assert.match(committeeResponse.headers["cache-control"], /no-store/);
+
+  const healthResponse = createResponse();
+  await systemHealth({ method: "GET", headers: {} }, healthResponse);
+  assert.equal(healthResponse.statusCode, 401);
+  assert.match(healthResponse.headers["cache-control"], /no-store/);
+
+  const recoveryResponse = createResponse();
+  await systemHealth({
+    method: "POST",
+    headers: {},
+    body: { action: "syncNow", confirmed: true }
+  }, recoveryResponse);
+  assert.equal(recoveryResponse.statusCode, 401);
+});
+
+test("System Health API protects diagnostics and requires same-origin confirmed recovery", async () => {
+  configureAuthentication();
+  process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
+  process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
+  const { createSession } = require("../lib/secretariat-security");
+  const systemHealth = require("../api/system-health");
+  const originalFetch = global.fetch;
+  const sessionCookie = `aipsmun_session=${createSession()}`;
+  const backendCalls = [];
+  global.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    backendCalls.push(request);
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: request.action === "systemHealth"
+          ? {
+              overallStatus: "HEALTHY",
+              sourceConnection: { status: "CONNECTED" },
+              registrationsConnection: { status: "CONNECTED" },
+              formSubmitTrigger: { status: "HEALTHY" },
+              monitorTrigger: { status: "HEALTHY" },
+              totalSourceResponses: 2,
+              totalSynchronizedRegistrations: 2,
+              missingRegistrations: 0,
+              recentEvents: []
+            }
+          : { examined: 2, imported: 1, alreadyPresent: 1, skipped: 0 }
+      })
+    };
+  };
+  const sameOriginHeaders = {
+    cookie: sessionCookie,
+    origin: "https://aipsmun.vercel.app",
+    host: "aipsmun.vercel.app",
+    "content-type": "application/json"
+  };
+
+  try {
+    const healthResponse = createResponse();
+    await systemHealth({ method: "GET", headers: { cookie: sessionCookie } }, healthResponse);
+    assert.equal(healthResponse.statusCode, 200);
+    assert.match(healthResponse.headers["cache-control"], /no-store/);
+    assert.equal(JSON.parse(healthResponse.body).overallStatus, "HEALTHY");
+
+    const unconfirmedResponse = createResponse();
+    await systemHealth({
+      method: "POST",
+      headers: sameOriginHeaders,
+      body: { action: "syncNow", confirmed: false }
+    }, unconfirmedResponse);
+    assert.equal(unconfirmedResponse.statusCode, 400);
+
+    const wrongOriginResponse = createResponse();
+    await systemHealth({
+      method: "POST",
+      headers: { ...sameOriginHeaders, origin: "https://attacker.example" },
+      body: { action: "syncNow", confirmed: true }
+    }, wrongOriginResponse);
+    assert.equal(wrongOriginResponse.statusCode, 403);
+
+    const recoveryResponse = createResponse();
+    await systemHealth({
+      method: "POST",
+      headers: sameOriginHeaders,
+      body: { action: "syncNow", confirmed: true }
+    }, recoveryResponse);
+    assert.equal(recoveryResponse.statusCode, 200);
+    assert.deepEqual(JSON.parse(recoveryResponse.body), {
+      examined: 2,
+      imported: 1,
+      alreadyPresent: 1,
+      skipped: 0
+    });
+    assert.deepEqual(backendCalls.map(({ action, actor }) => [action, actor]), [
+      ["systemHealth", undefined],
+      ["syncNow", "Secretariat Administrator"]
+    ]);
+    assert.equal(backendCalls[1].token, "test-only-backend-token");
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test("admin login issues a secure session cookie and logout clears it", () => {

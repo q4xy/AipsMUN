@@ -43,6 +43,12 @@ const COMMITTEE_NAMES = {
 };
 const OFFICIAL_CONTACT_EMAIL = "saravanan.1968@zionschool.ac.in";
 const COUNTRY_MATRIX_COMMITTEES = ["ECOSOC", "UNSC", "CCC"];
+const HEALTH_STATE_PROPERTY = "REGISTRATION_HEALTH_STATE";
+const HEALTH_EVENTS_PROPERTY = "REGISTRATION_HEALTH_EVENTS";
+const HEALTH_INCIDENT_PROPERTY = "REGISTRATION_HEALTH_ACTIVE_INCIDENT";
+const HEALTH_MONITOR_CONFIGURED_AT_PROPERTY = "REGISTRATION_HEALTH_MONITOR_CONFIGURED_AT";
+const HEALTH_MONITOR_LAST_RUN_PROPERTY = "REGISTRATION_HEALTH_MONITOR_LAST_RUN_AT";
+const HEALTH_EVENT_LIMIT = 20;
 const DEFAULT_COUNTRY_MATRIX = {
   ECOSOC: [
     "South Africa", "Nigeria", "Kenya", "Egypt", "Rwanda", "Ethiopia", "India",
@@ -65,8 +71,9 @@ const DEFAULT_COUNTRY_MATRIX = {
 };
 
 function doPost(event) {
+  let request = null;
   try {
-    const request = JSON.parse(event.postData.contents || "{}");
+    request = JSON.parse(event.postData.contents || "{}");
     const expectedToken = PropertiesService.getScriptProperties()
       .getProperty("REGISTRATION_BACKEND_TOKEN");
 
@@ -75,16 +82,23 @@ function doPost(event) {
     }
 
     const result = withScriptLock_(function () {
-      ensureSchema_();
+      if (!["systemHealth", "syncNow"].includes(request.action)) ensureSchema_();
       return dispatchRequest_(request);
     });
     return jsonOutput_({ ok: true, data: result });
   } catch (error) {
-    if (!Number.isInteger(error.code) || error.code >= 500) console.error(error);
+    const healthAction = request && ["systemHealth", "syncNow"].includes(request.action);
+    if (!healthAction && (!Number.isInteger(error.code) || error.code >= 500)) {
+      console.error(error);
+    }
     return jsonOutput_({
       ok: false,
       code: error.code || 500,
-      error: error.message || "Registration backend error."
+      error: healthAction
+        ? request.action === "syncNow"
+          ? "Registration synchronization failed. Review System Health and Apps Script Executions."
+          : "System health diagnostics could not be completed."
+        : error.message || "Registration backend error."
     });
   }
 }
@@ -115,6 +129,21 @@ function installRegistrationSync() {
         .onFormSubmit()
         .create();
     }
+    const monitorTriggers = ScriptApp.getProjectTriggers().filter(function (trigger) {
+      return trigger.getHandlerFunction() === "monitorRegistrationSync";
+    });
+    monitorTriggers.forEach(function (trigger) {
+      ScriptApp.deleteTrigger(trigger);
+      removedTriggerCount += 1;
+    });
+    ScriptApp.newTrigger("monitorRegistrationSync")
+      .timeBased()
+      .everyMinutes(5)
+      .create();
+    PropertiesService.getScriptProperties()
+      .setProperty(HEALTH_MONITOR_CONFIGURED_AT_PROPERTY, new Date().toISOString());
+    PropertiesService.getScriptProperties()
+      .deleteProperty(HEALTH_MONITOR_LAST_RUN_PROPERTY);
     console.log(JSON.stringify({
       event: "registration_sync_trigger_installed",
       sourceSheet: responseSheet.getName(),
@@ -132,44 +161,69 @@ function authorizeEmailNotifications() {
     (executingAccount ? " " + executingAccount : "") + ". Messages will use that account as sender.";
 }
 
+function authorizeRegistrationHealthAlerts() {
+  MailApp.getRemainingDailyQuota();
+  return "System health alert permissions are authorized for the Apps Script execution account.";
+}
+
 function onRegistrationFormSubmit(event) {
   if (!event || !event.range) {
     throw new Error("The spreadsheet form-submit event is missing its response row.");
   }
-  return withScriptLock_(function () {
-    const spreadsheet = SpreadsheetApp.getActive();
-    const responseSheet = formResponseSheet_(spreadsheet);
-    const source = event.range.getSheet();
-    if (source.getSheetId() !== responseSheet.getSheetId()) {
+  try {
+    return withScriptLock_(function () {
+      const spreadsheet = SpreadsheetApp.getActive();
+      const responseSheet = formResponseSheet_(spreadsheet);
+      const source = event.range.getSheet();
+      if (source.getSheetId() !== responseSheet.getSheetId()) {
+        console.log(JSON.stringify({
+          event: "registration_sync_ignored",
+          reason: "unexpected_response_sheet"
+        }));
+        return false;
+      }
+      ensureSchema_();
+      const imported = importResponseRow_(source, event.range.getRow());
+      const summary = { examined: 1, imported: imported ? 1 : 0, alreadyPresent: imported ? 0 : 1, skipped: 0 };
+      completeRegistrationSync_(summary, "form_submit");
       console.log(JSON.stringify({
-        event: "registration_sync_ignored",
-        reason: "unexpected_response_sheet"
+        event: "registration_sync_form_submit",
+        imported: imported,
+        row: event.range.getRow()
       }));
-      return false;
-    }
-    ensureSchema_();
-    const imported = importResponseRow_(source, event.range.getRow());
-    console.log(JSON.stringify({
-      event: "registration_sync_form_submit",
-      imported: imported,
-      row: event.range.getRow()
-    }));
-    return imported;
-  });
+      return imported;
+    });
+  } catch (error) {
+    withScriptLock_(function () {
+      recordRegistrationSyncFailure_("form_submit", error);
+    });
+    throw error;
+  }
 }
 
 function syncExistingResponses() {
   return withScriptLock_(function () {
-    const spreadsheet = SpreadsheetApp.getActive();
     ensureSchema_();
+    return syncExistingResponsesLocked_();
+  });
+}
+
+function syncExistingResponsesLocked_() {
+  try {
+    const spreadsheet = SpreadsheetApp.getActive();
     const source = formResponseSheet_(spreadsheet);
-    const knownResponseKeys = readKnownResponseKeys_();
+    const registrationsResult = inspectRegistrationsSheet_(spreadsheet);
+    if (!registrationsResult.sheet) {
+      throw new Error("The Registrations destination is unavailable or has an invalid schema.");
+    }
+    const knownResponses = readKnownResponses_();
     const lastRow = source.getLastRow();
     const lastColumn = source.getLastColumn();
+    const summary = { sourceSheet: source.getName(), examined: 0, imported: 0, alreadyPresent: 0, skipped: 0 };
     if (lastRow < 2 || lastColumn < 1) {
-      const emptySummary = { sourceSheet: source.getName(), examined: 0, imported: 0, alreadyPresent: 0 };
-      console.log(JSON.stringify({ event: "registration_sync_backfill", ...emptySummary }));
-      return emptySummary;
+      completeRegistrationSync_(summary, "backfill");
+      console.log(JSON.stringify({ event: "registration_sync_backfill", ...summary }));
+      return summary;
     }
     const headers = source.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
     const sourceRows = source.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
@@ -178,21 +232,28 @@ function syncExistingResponses() {
       1, 1, 1, registrationSheet.getLastColumn()
     ).getDisplayValues()[0];
     const pendingRows = [];
-    let examined = 0;
-    let responseCount = 0;
     for (let row = 2; row <= lastRow; row += 1) {
-      examined += 1;
-      if (sourceRows[row - 2].every(function (value) { return value === ""; })) continue;
-      responseCount += 1;
+      summary.examined += 1;
+      const sourceValues = sourceRows[row - 2];
+      if (sourceValues.every(function (value) { return value === ""; })) {
+        summary.skipped += 1;
+        continue;
+      }
       const registrationRow = buildImportedRegistrationRow_(
         source,
-        row,
         headers,
-        sourceRows[row - 2],
-        knownResponseKeys,
+        sourceValues,
+        knownResponses,
         registrationHeaders
       );
-      if (registrationRow) pendingRows.push(registrationRow);
+      if (registrationRow.row) {
+        pendingRows.push(registrationRow.row);
+        summary.imported += 1;
+      } else if (registrationRow.skipReason.indexOf("duplicate_") === 0) {
+        summary.alreadyPresent += 1;
+      } else {
+        summary.skipped += 1;
+      }
     }
     if (pendingRows.length) {
       registrationSheet.getRange(
@@ -202,15 +263,13 @@ function syncExistingResponses() {
         registrationHeaders.length
       ).setValues(pendingRows);
     }
-    const summary = {
-      sourceSheet: source.getName(),
-      examined: examined,
-      imported: pendingRows.length,
-      alreadyPresent: responseCount - pendingRows.length
-    };
+    completeRegistrationSync_(summary, "backfill");
     console.log(JSON.stringify({ event: "registration_sync_backfill", ...summary }));
     return summary;
-  });
+  } catch (error) {
+    recordRegistrationSyncFailure_("backfill", error);
+    throw error;
+  }
 }
 
 function verifyRegistrationSync() {
@@ -228,25 +287,372 @@ function verifyRegistrationSync_() {
       trigger.getEventType() === ScriptApp.EventType.ON_FORM_SUBMIT &&
       trigger.getTriggerSourceId() === spreadsheet.getId();
   });
-  const knownResponseKeys = readKnownResponseKeys_();
+  const knownResponses = readKnownResponses_();
   const lastRow = source.getLastRow();
   const lastColumn = source.getLastColumn();
   let pendingImportCount = 0;
   if (lastRow > 1 && lastColumn > 0) {
+    const headers = source.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
     const rows = source.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
     rows.forEach(function (values, index) {
       if (values.every(function (value) { return value === ""; })) return;
-      const responseKey = responseKeyForRow_(source, index + 2);
-      if (!knownResponseKeys.has(responseKey)) pendingImportCount += 1;
+      const response = responseFromRow_(headers, values);
+      if (!response) return;
+      const responseKey = responseKeyForRow_(source, response);
+      const fingerprint = responseFingerprint_(response);
+      if (!knownResponses.keys.has(responseKey) &&
+          !knownResponses.fingerprints.has(fingerprint)) pendingImportCount += 1;
     });
   }
   const result = {
     sourceSheet: source.getName(),
     matchingTriggerCount: matchingTriggers.length,
+    matchingMonitorTriggerCount: ScriptApp.getProjectTriggers().filter(function (trigger) {
+      return trigger.getHandlerFunction() === "monitorRegistrationSync";
+    }).length,
     pendingImportCount: pendingImportCount
   };
   console.log(JSON.stringify({ event: "registration_sync_verification", ...result }));
   return result;
+}
+
+function monitorRegistrationSync() {
+  return withScriptLock_(function () {
+    try {
+      PropertiesService.getScriptProperties()
+        .setProperty(HEALTH_MONITOR_LAST_RUN_PROPERTY, new Date().toISOString());
+      const health = inspectRegistrationSync_();
+      evaluateRegistrationHealth_(health);
+      console.log(JSON.stringify({
+        event: "registration_health_monitor",
+        status: health.overallStatus,
+        missing: health.missingRegistrations,
+        sourceConnected: health.sourceConnection.status === "CONNECTED",
+        registrationsConnected: health.registrationsConnection.status === "CONNECTED"
+      }));
+      return health;
+    } catch (error) {
+      PropertiesService.getScriptProperties()
+        .setProperty(HEALTH_MONITOR_LAST_RUN_PROPERTY, new Date().toISOString());
+      recordRegistrationSyncFailure_("health_monitor", error);
+      throw error;
+    }
+  });
+}
+
+function propertiesDate_(key) {
+  const value = PropertiesService.getScriptProperties().getProperty(key);
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getRegistrationSyncHealth_() {
+  const health = inspectRegistrationSync_();
+  evaluateRegistrationHealth_(health);
+  return health;
+}
+
+function inspectRegistrationSync_() {
+  const spreadsheet = SpreadsheetApp.getActive();
+  const previousState = readHealthState_();
+  const sourceResult = inspectFormResponseSheet_(spreadsheet);
+  const registrationsResult = inspectRegistrationsSheet_(spreadsheet);
+  const syncTriggers = ScriptApp.getProjectTriggers().filter(function (trigger) {
+    return trigger.getHandlerFunction() === "onRegistrationFormSubmit";
+  });
+  const matchingSyncTriggers = syncTriggers.filter(function (trigger) {
+    return trigger.getEventType() === ScriptApp.EventType.ON_FORM_SUBMIT &&
+      trigger.getTriggerSourceId() === spreadsheet.getId();
+  });
+  const monitorTriggers = ScriptApp.getProjectTriggers().filter(function (trigger) {
+    return trigger.getHandlerFunction() === "monitorRegistrationSync";
+  });
+  const matchingMonitorTriggers = monitorTriggers.filter(function (trigger) {
+    return trigger.getEventType() === ScriptApp.EventType.CLOCK;
+  });
+
+  let totalSourceResponses = 0;
+  let missingRegistrations = 0;
+  let totalSynchronizedRegistrations = 0;
+  if (sourceResult.sheet && registrationsResult.sheet) {
+    const knownResponses = readKnownResponses_();
+    totalSynchronizedRegistrations = knownResponses.registrationCount;
+    const lastRow = sourceResult.sheet.getLastRow();
+    const lastColumn = sourceResult.sheet.getLastColumn();
+    if (lastRow > 1 && lastColumn > 0) {
+      const headers = sourceResult.sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+      const values = sourceResult.sheet.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
+      values.forEach(function (sourceValues) {
+        if (sourceValues.every(function (value) { return value === ""; })) return;
+        totalSourceResponses += 1;
+        const response = responseFromRow_(headers, sourceValues);
+        const fingerprint = responseFingerprint_(response);
+        if (!knownResponses.fingerprints.has(fingerprint)) missingRegistrations += 1;
+      });
+    }
+  }
+
+  const sourceConnection = {
+    status: sourceResult.sheet ? "CONNECTED" : "FAILED",
+    sheetName: sourceResult.sheet ? sourceResult.sheet.getName() : sourceResult.error
+  };
+  const registrationsConnection = {
+    status: registrationsResult.sheet ? "CONNECTED" : "FAILED",
+    sheetName: registrationsResult.sheet ? registrationsResult.sheet.getName() : "Registrations",
+    missingHeaders: registrationsResult.missingHeaders
+  };
+  const triggerStatus = matchingSyncTriggers.length === 1 && syncTriggers.length === 1
+    ? "HEALTHY"
+    : matchingSyncTriggers.length ? "WARNING" : "FAILED";
+  const monitorTriggerStatus = matchingMonitorTriggers.length === 1 && monitorTriggers.length === 1
+    ? "HEALTHY"
+    : "FAILED";
+  const monitorConfiguredAt = propertiesDate_(
+    HEALTH_MONITOR_CONFIGURED_AT_PROPERTY
+  );
+  const monitorLastRunAt = propertiesDate_(HEALTH_MONITOR_LAST_RUN_PROPERTY);
+  const monitorReferenceAt = monitorLastRunAt || monitorConfiguredAt;
+  const monitorIsFresh = monitorReferenceAt &&
+    Date.now() - monitorReferenceAt.getTime() <= 10 * 60 * 1000;
+  const effectiveMonitorStatus = monitorTriggerStatus === "HEALTHY" && monitorIsFresh
+    ? "HEALTHY"
+    : "FAILED";
+  const lastError = previousState.lastError || "";
+  let overallStatus = "HEALTHY";
+  if (sourceConnection.status !== "CONNECTED" ||
+      registrationsConnection.status !== "CONNECTED" ||
+      triggerStatus === "FAILED" ||
+      effectiveMonitorStatus === "FAILED" ||
+      lastError) {
+    overallStatus = "FAILED";
+  } else if (triggerStatus !== "HEALTHY" || missingRegistrations > 0 ||
+      !healthAlertEmail_()) {
+    overallStatus = "WARNING";
+  }
+
+  const state = {
+    lastSuccessfulSyncAt: previousState.lastSuccessfulSyncAt || "",
+    lastError: lastError
+  };
+  return {
+    overallStatus: overallStatus,
+    sourceConnection: sourceConnection,
+    registrationsConnection: registrationsConnection,
+    formSubmitTrigger: {
+      status: triggerStatus,
+      matchingCount: matchingSyncTriggers.length,
+      totalHandlerCount: syncTriggers.length
+    },
+    monitorTrigger: {
+      status: effectiveMonitorStatus,
+      count: matchingMonitorTriggers.length,
+      lastRunAt: monitorLastRunAt ? monitorLastRunAt.toISOString() : ""
+    },
+    lastSuccessfulSyncAt: state.lastSuccessfulSyncAt,
+    totalSourceResponses: totalSourceResponses,
+    totalSynchronizedRegistrations: totalSynchronizedRegistrations,
+    missingRegistrations: missingRegistrations,
+    lastError: state.lastError || "No synchronization errors recorded.",
+    alertConfiguration: healthAlertEmail_() ? "CONFIGURED" : "NOT_CONFIGURED",
+    recentEvents: readHealthEvents_()
+  };
+}
+
+function inspectFormResponseSheet_(spreadsheet) {
+  try {
+    const sheet = formResponseSheet_(spreadsheet);
+    if (sheet.getLastColumn() < 1 ||
+        !sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+          .some(function (header) { return String(header || "").trim(); })) {
+      return { sheet: null, error: "Form response headers unavailable" };
+    }
+    return { sheet: sheet, error: "" };
+  } catch (error) {
+    return { sheet: null, error: "Form response sheet unavailable" };
+  }
+}
+
+function inspectRegistrationsSheet_(spreadsheet) {
+  const sheet = spreadsheet.getSheetByName("Registrations");
+  if (!sheet || sheet.getLastColumn() < 1) {
+    return { sheet: null, missingHeaders: REGISTRATION_HEADERS.slice() };
+  }
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  const missingHeaders = REGISTRATION_HEADERS.filter(function (header) {
+    return headers.indexOf(header) < 0;
+  });
+  return { sheet: missingHeaders.length ? null : sheet, missingHeaders: missingHeaders };
+}
+
+function completeRegistrationSync_(summary, source) {
+  const properties = PropertiesService.getScriptProperties();
+  const state = readHealthState_();
+  const timestamp = new Date().toISOString();
+  state.lastSuccessfulSyncAt = timestamp;
+  state.lastError = "";
+  properties.setProperty(HEALTH_STATE_PROPERTY, JSON.stringify(state));
+  recordHealthEvent_(
+    "SYNCHRONIZATION_COMPLETED",
+    "HEALTHY",
+    "Registration synchronization completed (" + source + "): " +
+      summary.examined + " examined, " + summary.imported + " imported, " +
+      summary.alreadyPresent + " already present, " + summary.skipped + " skipped.",
+    "Completed"
+  );
+  evaluateRegistrationHealth_(inspectRegistrationSync_());
+}
+
+function recordRegistrationSyncFailure_(source, error) {
+  const properties = PropertiesService.getScriptProperties();
+  const state = readHealthState_();
+  const errorType = error && typeof error.name === "string"
+    ? error.name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40)
+    : "Error";
+  const safeError = "Synchronization failed (" + (errorType || "Error") +
+    "). Review Apps Script Executions for technical details.";
+  state.lastError = safeError;
+  properties.setProperty(HEALTH_STATE_PROPERTY, JSON.stringify(state));
+  recordHealthEvent_(
+    "SYNCHRONIZATION_FAILED",
+    "FAILED",
+    "Registration synchronization failed during " + source + ".",
+    "Failed"
+  );
+  notifyRegistrationHealthIncident_("registration_sync_degraded", safeError);
+}
+
+function evaluateRegistrationHealth_(health) {
+  const issues = [];
+  if (health.sourceConnection.status !== "CONNECTED") issues.push("source_unavailable");
+  if (health.registrationsConnection.status !== "CONNECTED") issues.push("registrations_unavailable");
+  if (health.formSubmitTrigger.status !== "HEALTHY") issues.push("form_trigger_unhealthy");
+  if (health.monitorTrigger.status !== "HEALTHY") issues.push("monitor_trigger_unhealthy");
+  if (health.missingRegistrations > 0) issues.push("responses_missing");
+  if (health.overallStatus === "FAILED" && health.lastError !== "No synchronization errors recorded.") {
+    issues.push("synchronization_error");
+  }
+
+  const properties = PropertiesService.getScriptProperties();
+  const activeIncident = properties.getProperty(HEALTH_INCIDENT_PROPERTY) || "";
+  if (issues.length) {
+    const incidentKey = "registration_sync_degraded";
+    if (activeIncident !== incidentKey) {
+      properties.setProperty(HEALTH_INCIDENT_PROPERTY, incidentKey);
+      recordHealthEvent_(
+        "HEALTH_INCIDENT",
+        health.overallStatus,
+        "Registration synchronization requires attention: " + issues.join(", ") + ".",
+        "Open System Health and use Sync Now after resolving configuration issues."
+      );
+      notifyRegistrationHealthIncident_(incidentKey, "Registration synchronization requires attention.");
+    }
+  } else if (activeIncident) {
+    properties.deleteProperty(HEALTH_INCIDENT_PROPERTY);
+    recordHealthEvent_(
+      "HEALTH_RECOVERED",
+      "HEALTHY",
+      "Registration synchronization returned to normal.",
+      "All source responses are synchronized and required triggers are present."
+    );
+    sendRegistrationHealthRecovery_();
+  }
+}
+
+function notifyRegistrationHealthIncident_(incidentKey, description) {
+  const properties = PropertiesService.getScriptProperties();
+  const currentIncident = properties.getProperty(HEALTH_INCIDENT_PROPERTY) || "";
+  if (currentIncident === incidentKey && properties.getProperty("REGISTRATION_HEALTH_ALERT_SENT") === incidentKey) {
+    return;
+  }
+  properties.setProperty(HEALTH_INCIDENT_PROPERTY, incidentKey);
+  const email = healthAlertEmail_();
+  if (!email) return;
+  try {
+    MailApp.sendEmail({
+      to: email,
+      subject: "AIPS MUN 2026 registration synchronization alert",
+      body: description + "\n\nOpen the authenticated Secretariat System Health page for diagnostics."
+    });
+    properties.setProperty("REGISTRATION_HEALTH_ALERT_SENT", incidentKey);
+  } catch (error) {
+    recordHealthEvent_(
+      "ALERT_DELIVERY_FAILED",
+      "WARNING",
+      "A system health alert could not be delivered.",
+      "Check Apps Script mail authorization and the configured administrator alert address."
+    );
+  }
+}
+
+function sendRegistrationHealthRecovery_() {
+  const properties = PropertiesService.getScriptProperties();
+  const email = healthAlertEmail_();
+  if (email) {
+    try {
+      MailApp.sendEmail({
+        to: email,
+        subject: "AIPS MUN 2026 registration synchronization recovered",
+        body: "Registration synchronization has returned to normal. All current form responses are synchronized."
+      });
+    } catch (error) {
+      recordHealthEvent_(
+        "RECOVERY_ALERT_FAILED",
+        "WARNING",
+        "The synchronization recovery notice could not be delivered.",
+        "Check Apps Script mail authorization and the configured administrator alert address."
+      );
+    }
+  }
+  properties.deleteProperty("REGISTRATION_HEALTH_ALERT_SENT");
+}
+
+function healthAlertEmail_() {
+  const email = String(
+    PropertiesService.getScriptProperties().getProperty("REGISTRATION_HEALTH_ALERT_EMAIL") || ""
+  ).trim();
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : "";
+}
+
+function readHealthState_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(HEALTH_STATE_PROPERTY);
+  if (!raw) return { lastSuccessfulSyncAt: "", lastError: "" };
+  try {
+    const state = JSON.parse(raw);
+    return {
+      lastSuccessfulSyncAt: String(state.lastSuccessfulSyncAt || ""),
+      lastError: String(state.lastError || "")
+    };
+  } catch (error) {
+    return { lastSuccessfulSyncAt: "", lastError: "Health state could not be read." };
+  }
+}
+
+function readHealthEvents_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(HEALTH_EVENTS_PROPERTY);
+  if (!raw) return [];
+  try {
+    const events = JSON.parse(raw);
+    return Array.isArray(events) ? events.slice(-HEALTH_EVENT_LIMIT).reverse() : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function recordHealthEvent_(eventType, severity, description, recoveryResult) {
+  const properties = PropertiesService.getScriptProperties();
+  const events = readHealthEvents_().reverse();
+  events.push({
+    timestamp: new Date().toISOString(),
+    eventType: String(eventType),
+    severity: String(severity),
+    description: String(description),
+    recoveryResult: String(recoveryResult)
+  });
+  properties.setProperty(
+    HEALTH_EVENTS_PROPERTY,
+    JSON.stringify(events.slice(-HEALTH_EVENT_LIMIT))
+  );
 }
 
 function dispatchRequest_(request) {
@@ -255,6 +661,10 @@ function dispatchRequest_(request) {
       return getAvailability_();
     case "registrations":
       return getRegistrationDashboard_(request.status);
+    case "systemHealth":
+      return getRegistrationSyncHealth_();
+    case "syncNow":
+      return syncExistingResponsesLocked_();
     case "committeeDetails":
       return getCommitteeDetails_(request.committee);
     case "countryMatrix":
@@ -1088,50 +1498,63 @@ function getAvailability_(knownRegistrations) {
 
 function importResponseRow_(source, rowNumber, knownResponseKeys) {
   const lastColumn = source.getLastColumn();
-  if (rowNumber < 2 || lastColumn < 1) return false;
+  if (rowNumber < 2 || lastColumn < 1) {
+    logRegistrationSyncSkip_(source, rowNumber, "invalid_source_row", []);
+    return false;
+  }
   const headers = source.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
   const values = source.getRange(rowNumber, 1, 1, lastColumn).getDisplayValues()[0];
-  const existingKeys = knownResponseKeys || readKnownResponseKeys_();
+  const existingResponses = knownResponseKeys || readKnownResponses_();
   const registrationsSheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
   const registrationHeaders = registrationsSheet.getRange(
     1, 1, 1, registrationsSheet.getLastColumn()
   ).getDisplayValues()[0];
-  const row = buildImportedRegistrationRow_(
+  const result = buildImportedRegistrationRow_(
     source,
-    rowNumber,
     headers,
     values,
-    existingKeys,
+    existingResponses,
     registrationHeaders
   );
-  if (!row) return false;
+  if (!result.row) {
+    logRegistrationSyncSkip_(source, rowNumber, result.skipReason, result.headers);
+    return false;
+  }
   registrationsSheet.getRange(
     registrationsSheet.getLastRow() + 1,
     1,
     1,
     registrationHeaders.length
-  ).setValues([row]);
+  ).setValues([result.row]);
   return true;
 }
 
 function buildImportedRegistrationRow_(
   source,
-  rowNumber,
   sourceHeaders,
   sourceValues,
-  knownResponseKeys,
+  knownResponses,
   registrationHeaders
 ) {
-  if (!sourceValues || sourceValues.every(function (value) { return value === ""; })) return null;
+  if (!sourceValues || sourceValues.every(function (value) { return value === ""; })) {
+    return { row: null, skipReason: "empty_source_row", headers: [] };
+  }
   if (!sourceHeaders.some(function (header) { return String(header || "").trim(); })) {
     throw new Error("The form-response sheet is missing its header row.");
   }
-  const responseKey = responseKeyForRow_(source, rowNumber);
-  if (knownResponseKeys.has(responseKey)) return null;
-  const response = {};
-  sourceHeaders.forEach(function (header, index) {
-    if (header) response[header] = sourceValues[index];
-  });
+  const response = responseFromRow_(sourceHeaders, sourceValues);
+  const responseKey = responseKeyForRow_(source, response);
+  const fingerprint = responseFingerprint_(response);
+  if (knownResponses.keys.has(responseKey)) {
+    return { row: null, skipReason: "duplicate_response_key", headers: Object.keys(response) };
+  }
+  if (knownResponses.fingerprints.has(fingerprint)) {
+    return {
+      row: null,
+      skipReason: "duplicate_response_content",
+      headers: Object.keys(response)
+    };
+  }
   const submittedAt = Object.keys(response).find(function (key) {
     return /timestamp|submitted at|submission time/i.test(key);
   });
@@ -1152,6 +1575,12 @@ function buildImportedRegistrationRow_(
     return !registrationHeaderSet.has(header);
   });
   if (missingHeaders.length) {
+    console.error(JSON.stringify({
+      event: "registration_sync_validation_failed",
+      reason: "missing_destination_headers",
+      missingHeaders: missingHeaders,
+      availableHeaders: registrationHeaders
+    }));
     throw new Error("The Registrations sheet is missing required registration headers.");
   }
   const row = registrationHeaders.map(function (header) {
@@ -1159,15 +1588,39 @@ function buildImportedRegistrationRow_(
       ? registrationValues[header]
       : "";
   });
-  knownResponseKeys.add(responseKey);
-  return row;
+  knownResponses.keys.add(responseKey);
+  knownResponses.fingerprints.add(fingerprint);
+  return { row: row, skipReason: "", headers: Object.keys(response) };
 }
 
-function responseKeyForRow_(source, rowNumber) {
+function responseFromRow_(headers, values) {
+  const response = {};
+  headers.forEach(function (header, index) {
+    if (header) response[header] = values[index];
+  });
+  return Object.keys(response).length ? response : null;
+}
+
+function responseKeyForRow_(source, response) {
   const spreadsheet = source.getParent
     ? source.getParent()
     : SpreadsheetApp.getActive();
-  return spreadsheet.getId() + ":" + source.getSheetId() + ":" + rowNumber;
+  return spreadsheet.getId() + ":" + source.getSheetId() + ":" +
+    responseFingerprint_(response);
+}
+
+function responseFingerprint_(response) {
+  const canonicalResponse = {};
+  Object.keys(response || {}).sort().forEach(function (header) {
+    canonicalResponse[header] = response[header];
+  });
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    JSON.stringify(canonicalResponse)
+  );
+  return digest.map(function (byte) {
+    return ("0" + ((byte + 256) % 256).toString(16)).slice(-2);
+  }).join("");
 }
 
 function formResponseSheet_(spreadsheet) {
@@ -1180,19 +1633,50 @@ function formResponseSheet_(spreadsheet) {
   return source;
 }
 
-function readKnownResponseKeys_() {
+function readKnownResponses_() {
   const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
   const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return new Set();
+  const knownResponses = { keys: new Set(), fingerprints: new Set(), registrationCount: 0 };
+  if (lastRow < 2) return knownResponses;
   const lastColumn = sheet.getLastColumn();
   const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
   const responseKeyColumn = headers.indexOf("responseKey");
+  const responseJsonColumn = headers.indexOf("responseJson");
   if (responseKeyColumn < 0) {
     throw new Error("The Registrations sheet is missing the responseKey header.");
   }
-  return new Set(sheet.getRange(2, responseKeyColumn + 1, lastRow - 1, 1).getValues()
-    .map(function (row) { return String(row[0] || ""); })
-    .filter(Boolean));
+  if (responseJsonColumn < 0) {
+    throw new Error("The Registrations sheet is missing the responseJson header.");
+  }
+  const values = sheet.getRange(2, 1, lastRow - 1, lastColumn).getValues();
+  values.forEach(function (row) {
+    const responseKey = String(row[responseKeyColumn] || "");
+    if (responseKey) {
+      knownResponses.keys.add(responseKey);
+      knownResponses.registrationCount += 1;
+    }
+    try {
+      const response = JSON.parse(row[responseJsonColumn] || "{}");
+      if (response && typeof response === "object" && !Array.isArray(response) &&
+          Object.keys(response).length) {
+        knownResponses.fingerprints.add(responseFingerprint_(response));
+      }
+    } catch (error) {
+      throw new Error("Stored registration response data is invalid; synchronization was stopped.");
+    }
+  });
+  return knownResponses;
+}
+
+function logRegistrationSyncSkip_(source, rowNumber, reason, headers) {
+  console.log(JSON.stringify({
+    event: "registration_sync_skipped",
+    sourceSheet: source.getName(),
+    destinationSheet: "Registrations",
+    row: rowNumber,
+    reason: reason,
+    sourceHeaders: headers
+  }));
 }
 
 function committeeFromResponse_(response) {

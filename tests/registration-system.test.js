@@ -86,8 +86,16 @@ function createHarness(options = {}) {
   const projectTriggers = [];
   const sentEmails = [];
   const createdDrafts = [];
+  const executionLogs = [];
+  const scriptProperties = new Map([
+    ["REGISTRATION_BACKEND_TOKEN", "test-only-backend-token"]
+  ]);
+  const healthEmails = [];
   const context = {
-    console,
+    console: {
+      log: (message) => executionLogs.push(String(message)),
+      error: (message) => executionLogs.push(String(message))
+    },
     Date,
     JSON,
     Math,
@@ -105,7 +113,24 @@ function createHarness(options = {}) {
     },
     SpreadsheetApp: { getActive: () => registrationsSpreadsheet },
     PropertiesService: {
-      getScriptProperties: () => ({ getProperty: () => "test-only-backend-token" })
+      getScriptProperties: () => ({
+        getProperty: (key) => scriptProperties.get(key) || null,
+        setProperty: (key, value) => {
+          scriptProperties.set(key, String(value));
+          return this;
+        },
+        deleteProperty: (key) => {
+          scriptProperties.delete(key);
+          return this;
+        }
+      })
+    },
+    MailApp: {
+      getRemainingDailyQuota: () => 100,
+      sendEmail: (message) => {
+        if (options.alertFailure) throw new Error(options.alertFailure);
+        healthEmails.push(message);
+      }
     },
     Session: {
       getEffectiveUser: () => ({ getEmail: () => options.effectiveEmail || "saravanan.1968@zionschool.ac.in" })
@@ -130,7 +155,7 @@ function createHarness(options = {}) {
       })
     },
     ScriptApp: {
-      EventType: { ON_FORM_SUBMIT: "ON_FORM_SUBMIT" },
+      EventType: { ON_FORM_SUBMIT: "ON_FORM_SUBMIT", CLOCK: "CLOCK" },
       getProjectTriggers: () => projectTriggers.slice(),
       deleteTrigger: (trigger) => {
         const index = projectTriggers.indexOf(trigger);
@@ -138,17 +163,23 @@ function createHarness(options = {}) {
       },
       newTrigger: (handler) => {
         let spreadsheet;
+        let eventType;
+        let intervalMinutes = null;
         return {
           forSpreadsheet(value) {
             spreadsheet = value;
+            eventType = "ON_FORM_SUBMIT";
             return this;
           },
-          onFormSubmit() { return this; },
+          onFormSubmit() { eventType = "ON_FORM_SUBMIT"; return this; },
+          timeBased() { eventType = "CLOCK"; return this; },
+          everyMinutes(value) { intervalMinutes = value; return this; },
           create() {
             const trigger = {
               getHandlerFunction: () => handler,
-              getEventType: () => "ON_FORM_SUBMIT",
-              getTriggerSourceId: () => spreadsheet.getId()
+              getEventType: () => eventType,
+              getTriggerSourceId: () => spreadsheet?.getId() || null,
+              getEveryMinutes: () => intervalMinutes
             };
             projectTriggers.push(trigger);
             return trigger;
@@ -196,8 +227,15 @@ function createHarness(options = {}) {
     submitRow,
     sentEmails,
     createdDrafts,
+    healthEmails,
     getLockAcquisitions: () => lockAcquisitions,
     triggers: () => projectTriggers,
+    executionLogs,
+    setScriptProperty(key, value) { scriptProperties.set(key, value); },
+    deleteTrigger(handler) {
+      const trigger = projectTriggers.find((entry) => entry.getHandlerFunction() === handler);
+      if (trigger) context.ScriptApp.deleteTrigger(trigger);
+    },
     registrations: () => vm.runInContext(
       'readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"))',
       context
@@ -246,9 +284,13 @@ test("registration sync installs one spreadsheet trigger and safely backfills Fo
   const installed = harness.context.installRegistrationSync();
   assert.equal(installed.sourceSheet, "Form Responses 1");
   assert.equal(installed.matchingTriggerCount, 1);
+  assert.equal(installed.matchingMonitorTriggerCount, 1);
+  assert.equal(harness.triggers().find((trigger) =>
+    trigger.getHandlerFunction() === "monitorRegistrationSync"
+  ).getEveryMinutes(), 5);
   assert.equal(installed.pendingImportCount, 5);
   harness.context.installRegistrationSync();
-  assert.equal(harness.triggers().length, 1);
+  assert.equal(harness.triggers().length, 2);
 
   const backfill = harness.context.syncExistingResponses();
   assert.equal(backfill.examined, 5);
@@ -265,9 +307,148 @@ test("registration sync installs one spreadsheet trigger and safely backfills Fo
   assert.equal(harness.context.verifyRegistrationSync().pendingImportCount, 0);
 });
 
+test("system health monitors real sync state, logs safely, and alerts once until recovery", () => {
+  const harness = createHarness();
+  harness.setScriptProperty("REGISTRATION_HEALTH_ALERT_EMAIL", "admin@example.test");
+  harness.context.installRegistrationSync();
+
+  const initial = harness.post("systemHealth");
+  assert.equal(initial.ok, true);
+  assert.equal(initial.data.overallStatus, "WARNING");
+  assert.equal(initial.data.sourceConnection.status, "CONNECTED");
+  assert.equal(initial.data.registrationsConnection.status, "CONNECTED");
+  assert.equal(initial.data.formSubmitTrigger.status, "HEALTHY");
+  assert.equal(initial.data.monitorTrigger.status, "HEALTHY");
+  assert.equal(initial.data.totalSourceResponses, 5);
+  assert.equal(initial.data.totalSynchronizedRegistrations, 0);
+  assert.equal(initial.data.missingRegistrations, 5);
+  assert.equal(initial.data.alertConfiguration, "CONFIGURED");
+  assert.equal(harness.healthEmails.length, 1);
+  harness.context.monitorRegistrationSync();
+  assert.equal(harness.healthEmails.length, 1);
+
+  const firstSyncResponse = harness.post("syncNow");
+  assert.equal(firstSyncResponse.ok, true);
+  const firstSync = firstSyncResponse.data;
+  assert.deepEqual(
+    [firstSync.examined, firstSync.imported, firstSync.alreadyPresent, firstSync.skipped],
+    [5, 5, 0, 0]
+  );
+  assert.equal(harness.healthEmails.length, 2);
+  assert.match(harness.healthEmails[1].subject, /recovered/i);
+
+  const repeatedSync = harness.post("syncNow");
+  assert.equal(repeatedSync.ok, true);
+  assert.deepEqual(
+    [
+      repeatedSync.data.imported,
+      repeatedSync.data.alreadyPresent,
+      repeatedSync.data.skipped
+    ],
+    [0, 5, 0]
+  );
+  assert.equal(harness.registrations().length, 5);
+
+  const recovered = harness.post("systemHealth").data;
+  assert.equal(recovered.overallStatus, "HEALTHY");
+  assert.equal(recovered.totalSourceResponses, 5);
+  assert.equal(recovered.totalSynchronizedRegistrations, 5);
+  assert.equal(recovered.missingRegistrations, 0);
+  assert.ok(recovered.lastSuccessfulSyncAt);
+  assert.equal(JSON.stringify(recovered.recentEvents).includes("Delegate One"), false);
+  assert.equal(JSON.stringify(recovered.recentEvents).includes("one@example.test"), false);
+  assert.equal(harness.healthEmails.length, 2);
+});
+
+test("failed System Health recovery records a safe error and can recover once source access returns", () => {
+  const harness = createHarness();
+  harness.setScriptProperty("REGISTRATION_HEALTH_ALERT_EMAIL", "admin@example.test");
+  harness.context.installRegistrationSync();
+  const originalGetRange = harness.formSheet.getRange.bind(harness.formSheet);
+  harness.formSheet.getRange = () => { throw new Error("private response data must not be logged"); };
+
+  const failed = harness.post("syncNow");
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /synchronization failed/i);
+  assert.equal(harness.healthEmails.length, 1);
+  assert.equal(
+    JSON.stringify(harness.context.readHealthEvents_()).includes("private response data"),
+    false
+  );
+  assert.equal(
+    harness.context.readHealthState_().lastError.includes("private response data"),
+    false
+  );
+
+  harness.formSheet.getRange = originalGetRange;
+  const recovered = harness.post("syncNow");
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.data.imported, 5);
+  assert.equal(harness.healthEmails.length, 2);
+  assert.match(harness.healthEmails[1].subject, /recovered/i);
+});
+
+test("system health detects a missing trigger and deduplicates the unresolved alert", () => {
+  const harness = createHarness();
+  harness.setScriptProperty("REGISTRATION_HEALTH_ALERT_EMAIL", "admin@example.test");
+  harness.context.installRegistrationSync();
+  harness.deleteTrigger("onRegistrationFormSubmit");
+
+  const first = harness.post("systemHealth").data;
+  assert.equal(first.formSubmitTrigger.status, "FAILED");
+  assert.equal(first.overallStatus, "FAILED");
+  assert.equal(harness.healthEmails.length, 1);
+  harness.context.monitorRegistrationSync();
+  assert.equal(harness.healthEmails.length, 1);
+});
+
+test("system health detects an overdue five-minute monitor and clears the alert after a successful check", () => {
+  const harness = createHarness();
+  harness.setScriptProperty("REGISTRATION_HEALTH_ALERT_EMAIL", "admin@example.test");
+  harness.context.installRegistrationSync();
+  harness.context.syncExistingResponses();
+  harness.setScriptProperty(
+    "REGISTRATION_HEALTH_MONITOR_CONFIGURED_AT",
+    new Date(Date.now() - 11 * 60 * 1000).toISOString()
+  );
+  harness.setScriptProperty(
+    "REGISTRATION_HEALTH_MONITOR_LAST_RUN_AT",
+    new Date(Date.now() - 11 * 60 * 1000).toISOString()
+  );
+
+  const stale = harness.post("systemHealth").data;
+  assert.equal(stale.monitorTrigger.status, "FAILED");
+  assert.equal(stale.overallStatus, "FAILED");
+  assert.equal(harness.healthEmails.length, 1);
+
+  const recovered = harness.context.monitorRegistrationSync();
+  assert.equal(recovered.monitorTrigger.status, "HEALTHY");
+  assert.equal(recovered.overallStatus, "HEALTHY");
+  assert.equal(harness.healthEmails.length, 2);
+  assert.match(harness.healthEmails[1].subject, /recovered/i);
+});
+
+test("System Health reports a missing destination without recreating or overwriting its sheet", () => {
+  const harness = createHarness();
+  harness.context.installRegistrationSync();
+  const originalRegistrationsSheet = harness.sheets.get("Registrations");
+  harness.sheets.delete("Registrations");
+
+  const health = harness.post("systemHealth").data;
+  assert.equal(health.overallStatus, "FAILED");
+  assert.equal(health.registrationsConnection.status, "FAILED");
+  assert.equal(harness.sheets.has("Registrations"), false);
+
+  const recovery = harness.post("syncNow");
+  assert.equal(recovery.ok, false);
+  assert.equal(harness.sheets.has("Registrations"), false);
+  assert.equal(originalRegistrationsSheet.getLastRow(), 1);
+});
+
 test("registration backfill preserves existing decisions, audit history, and allocations", () => {
   const harness = createHarness();
   harness.submitRow(2);
+  const existingResponseKey = harness.registrations()[0].responseKey;
   const sheet = harness.sheets.get("Registrations");
   const headerIndex = (header) => sheet.rows[0].indexOf(header);
   const preservedValues = {
@@ -287,7 +468,7 @@ test("registration backfill preserves existing decisions, audit history, and all
   assert.equal(summary.imported, 4);
   assert.equal(harness.registrations().length, 5);
   const existing = harness.registrations().find((registration) =>
-    registration.responseKey.endsWith(":42:2")
+    registration.responseKey === existingResponseKey
   );
   Object.entries(preservedValues).forEach(([key, value]) => {
     assert.deepEqual(existing[key], key === "auditTrail" ? JSON.parse(value) : value);
@@ -295,6 +476,77 @@ test("registration backfill preserves existing decisions, audit history, and all
   assert.equal(harness.registrations().filter((registration) =>
     registration.status === "PENDING"
   ).length, 4);
+});
+
+test("form submit row 20 imports despite a stale row-number responseKey and remains idempotent", () => {
+  const harness = createHarness();
+  const registrationSheet = harness.sheets.get("Registrations");
+  const registrationHeaders = registrationSheet.rows[0];
+  const oldResponse = {
+    Timestamp: "2026-10-10 10:10",
+    "Email Address": "previous@example.test",
+    "1st Committee Preference": "UNSC",
+    "2nd Committee Preference": "ECOSOC",
+    "Delegate name": "Previous Delegate"
+  };
+  const existingRegistration = registrationHeaders.map((header) => ({
+    id: "00000000-0000-4000-8000-000000000099",
+    responseKey: "test-spreadsheet:42:20",
+    submittedAt: oldResponse.Timestamp,
+    committee: "UNSC",
+    responseJson: JSON.stringify(oldResponse),
+    status: "APPROVED",
+    approvedAt: "2026-10-10T10:20:00.000Z",
+    approvedBy: "Secretariat Administrator",
+    auditTrail: "[]",
+    allocatedCountry: "India",
+    allocationSlot: "Delegate A"
+  }[header] || ""));
+  registrationSheet.appendRow(existingRegistration);
+
+  while (harness.formSheet.rows.length < 19) {
+    harness.formSheet.rows.push(["", "", "", "", ""]);
+  }
+  const submittedResponse = [
+    "2026-11-02 22:00",
+    "new@example.test",
+    "IPP",
+    "IPJ",
+    "New Delegate"
+  ];
+  harness.formSheet.rows.push(submittedResponse);
+
+  harness.submitRow(20);
+  const imported = harness.registrations().find((registration) =>
+    registration.responses["Delegate name"] === "New Delegate"
+  );
+  assert.ok(imported);
+  assert.equal(imported.status, "PENDING");
+  assert.notEqual(imported.responseKey, "test-spreadsheet:42:20");
+  assert.equal(harness.registrations().length, 2);
+
+  harness.submitRow(20);
+  assert.equal(harness.registrations().length, 2);
+  assert.equal(
+    harness.registrations().filter((registration) =>
+      registration.responses["Delegate name"] === "New Delegate"
+    ).length,
+    1
+  );
+  const skipLog = harness.executionLogs
+    .map((entry) => {
+      try { return JSON.parse(entry); } catch { return null; }
+    })
+    .find((entry) => entry?.event === "registration_sync_skipped" && entry.row === 20);
+  assert.equal(skipLog.reason, "duplicate_response_key");
+  assert.deepEqual(skipLog.sourceHeaders, [
+    "Timestamp",
+    "Email Address",
+    "1st Committee Preference",
+    "2nd Committee Preference",
+    "Delegate name"
+  ]);
+  assert.equal(JSON.stringify(skipLog).includes("New Delegate"), false);
 });
 
 test("country matrix matches workbook countries and preserves single- and dual-delegate structures", () => {
@@ -1192,6 +1444,38 @@ test("dashboard auto-refreshes every 45 seconds and exposes a retry control", ()
   assert.match(script, /AbortSignal\.timeout\(15000\)/);
 });
 
+test("System Health is a separate responsive portal view backed by live diagnostics and confirmed recovery", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  assert.match(html, /Committee Capacity<\/a>\s*<a href="#systemHealthSection"><span aria-hidden="true">⌁<\/span>System Health<\/a>\s*<a href="#auditSection"/);
+  assert.match(html, /<div class="console-page system-health-page" id="systemHealthPage" hidden>/);
+  for (const id of [
+    "healthOverallStatus",
+    "healthSourceStatus",
+    "healthRegistrationsStatus",
+    "healthFormTrigger",
+    "healthLastSync",
+    "healthSourceTotal",
+    "healthSyncedTotal",
+    "healthMissingTotal",
+    "healthLastError",
+    "healthActivityList",
+    "syncNowButton"
+  ]) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(script, /requestJson\("\/api\/system-health"/);
+  assert.match(script, /value === "CONNECTED" \|\| value === "HEALTHY" \|\| value === "CONFIGURED"/);
+  assert.match(script, /active form-submit trigger[\s\S]*Five-minute monitor \$\{health\.monitorTrigger\.status\}/);
+  assert.match(script, /window\.setInterval\([\s\S]*?loadSystemHealth\(false\)[\s\S]*?,\s*300000\)/);
+  assert.match(script, /openSystemSyncConfirmation/);
+  assert.match(script, /confirmed: true/);
+  assert.match(stylesheet, /\.health-connection-grid\s*\{[^}]*repeat\(4,/);
+  assert.match(stylesheet, /@media \(max-width: 760px\)[\s\S]*?\.health-connection-grid/);
+  assert.match(stylesheet, /@media \(max-width: 580px\)[\s\S]*?\.health-activity-table/);
+});
+
 test("homepage shows the required responsive Grade 9 and Grade 11 eligibility notice", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const stylesheet = fs.readFileSync(path.join(__dirname, "..", "atelier.css"), "utf8");
@@ -1230,7 +1514,11 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(html, /<a href="#auditSection"><span aria-hidden="true">≡<\/span>Audit Log<\/a>/);
   assert.match(html, /<div class="console-page" id="dashboardPage">[\s\S]*?<\/div>\s*<div class="console-page" id="auditPage" hidden>\s*<section class="audit-panel" id="auditSection"/);
   assert.match(script, /if \(window\.location\.hash === "#auditSection"\) \{\s*setConsolePage\("audit"\)/);
-  assert.match(script, /dashboardPage\.hidden = showingAudit;\s*auditPage\.hidden = !showingAudit/);
+  assert.match(script, /dashboardPage\.hidden = showingAudit \|\| showingHealth;\s*auditPage\.hidden = !showingAudit;\s*systemHealthPage\.hidden = !showingHealth/);
+  assert.match(html, /Committee Capacity<\/a>\s*<a href="#systemHealthSection"><span aria-hidden="true">⌁<\/span>System Health<\/a>\s*<a href="#auditSection"/);
+  assert.match(script, /window\.setInterval\([\s\S]*?loadSystemHealth\(false\)[\s\S]*?,\s*300000\)/);
+  assert.match(script, /requestJson\("\/api\/system-health"/);
+  assert.match(script, /confirmed: true/);
   assert.match(script, /\/api\/committee-details\?committee=/);
   assert.match(script, /window\.location\.hash/);
   assert.match(script, /new Set\(\["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"\]\)/);
