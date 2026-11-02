@@ -83,6 +83,7 @@ function createHarness(options = {}) {
   let uuid = 0;
   let lockAcquisitions = 0;
   const sentEmails = [];
+  const createdDrafts = [];
   const context = {
     console,
     Date,
@@ -112,6 +113,12 @@ function createHarness(options = {}) {
       sendEmail: (...email) => {
         if (options.emailFailure) throw new Error(options.emailFailure);
         sentEmails.push(email);
+      },
+      createDraft: (to, subject, body, draftOptions) => {
+        if (options.draftFailure) throw new Error(options.draftFailure);
+        const draft = { to, subject, body, options: draftOptions, id: `draft-${createdDrafts.length + 1}` };
+        createdDrafts.push(draft);
+        return { getId: () => draft.id };
       }
     },
     LockService: {
@@ -159,6 +166,7 @@ function createHarness(options = {}) {
     post,
     submitRow,
     sentEmails,
+    createdDrafts,
     getLockAcquisitions: () => lockAcquisitions,
     registrations: () => vm.runInContext(
       'readRegistrationRows_(SpreadsheetApp.getActive().getSheetByName("Registrations"))',
@@ -394,10 +402,11 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.equal(repeated.data.unchanged, true);
   assert.equal(harness.sentEmails.length, 1);
   assert.equal(harness.sentEmails[0][0], "one@example.test");
-  assert.match(harness.sentEmails[0][1], /Participation Confirmed/);
+  assert.equal(harness.sentEmails[0][1],
+    "AIPS MUN 2026 | Registration Approval Confirmation");
   assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: United states of america/);
   assert.match(harness.sentEmails[0][2], /UNSC Role: Delegate A/);
-  assert.match(harness.sentEmails[0][3].htmlBody, /CONFIRMED/);
+  assert.match(harness.sentEmails[0][3].htmlBody, />APPROVED</);
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United states of america/);
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate A/);
@@ -410,6 +419,11 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.equal(harness.registrations()[0].allocatedCountry, "United states of america");
   assert.equal(harness.registrations()[0].allocationSlot, "Delegate A");
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /background-color:#080d18/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /COMMITTEE ASSIGNMENT/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Allocated Country/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /<table role="presentation"/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /style="[^"]*color:/);
   assert.equal(harness.sentEmails[0][3].name, "AIPS MUN 2026 Secretariat");
   assert.equal(harness.sentEmails[0][3].from, undefined);
   assert.ok(harness.auditLog().some(entry => entry.action === "EMAIL_NOTIFICATION_SENT"));
@@ -443,7 +457,7 @@ test("manual approval saves the allocation, returns a populated email, and never
   assert.equal(result.data.registration.status, "APPROVED");
   assert.equal(result.data.registration.notificationStatus, "MANUAL_COMPOSE_OPENED");
   assert.equal(result.data.registration.notificationError,
-    "Gmail compose opened; email delivery is unconfirmed.");
+    "HTML Gmail draft created; email delivery is unconfirmed.");
   assert.equal(result.data.manualEmail.to, "one@example.test");
   assert.equal(result.data.manualEmail.subject,
     "AIPS MUN 2026 | Registration Approval Confirmation");
@@ -452,8 +466,17 @@ test("manual approval saves the allocation, returns a populated email, and never
   assert.match(result.data.manualEmail.body, /ALLOCATED COUNTRY: United states of america/);
   assert.match(result.data.manualEmail.body, /UNSC Role: Delegate A/);
   assert.doesNotMatch(result.data.manualEmail.body, /\[(?:Delegate|Country|Committee)/i);
+  assert.match(result.data.manualEmail.htmlBody, /background-color:#080d18/);
+  assert.match(result.data.manualEmail.htmlBody, /ALLOCATED COUNTRY/i);
+  assert.match(result.data.manualEmail.draftUrl, /#drafts\/draft-1$/);
   assert.equal(repeated.data.unchanged, true);
-  assert.equal(repeated.data.manualEmail.body, result.data.manualEmail.body);
+  assert.equal(repeated.data.manualEmail, undefined);
+  assert.equal(harness.createdDrafts.length, 1);
+  assert.equal(harness.createdDrafts[0].to, "one@example.test");
+  assert.equal(harness.createdDrafts[0].subject,
+    "AIPS MUN 2026 | Registration Approval Confirmation");
+  assert.equal(harness.createdDrafts[0].options.htmlBody, result.data.manualEmail.htmlBody);
+  assert.equal(harness.registrations()[0].notificationStatus, "MANUAL_COMPOSE_OPENED");
   assert.equal(harness.sentEmails.length, 0);
   assert.ok(harness.auditLog().some(entry =>
     entry.action === "EMAIL_NOTIFICATION_MANUAL_COMPOSE_OPENED"
@@ -476,6 +499,12 @@ test("manual rejection records an unconfirmed Gmail compose and never sends auto
   assert.equal(result.data.manualEmail.to, "one@example.test");
   assert.equal(result.data.manualEmail.subject,
     "AIPS MUN 2026 | Registration Rejection Notice");
+  assert.match(result.data.manualEmail.htmlBody, /background-color:#080d18/);
+  assert.match(result.data.manualEmail.htmlBody, />REJECTED</);
+  assert.match(result.data.manualEmail.htmlBody, /Dear Delegate One,/);
+  assert.match(result.data.manualEmail.htmlBody, /Chief Communication Officer &amp; Web OPS/);
+  assert.equal(harness.createdDrafts.length, 1);
+  assert.equal(harness.createdDrafts[0].options.htmlBody, result.data.manualEmail.htmlBody);
   assert.match(result.data.manualEmail.body, /YOUR APPLICATION STATUS\nREJECTED/);
   assert.match(result.data.manualEmail.body, /not been approved/i);
   assert.match(result.data.manualEmail.body, /Delegate One/);
@@ -484,6 +513,30 @@ test("manual rejection records an unconfirmed Gmail compose and never sends auto
   assert.ok(harness.auditLog().some(entry =>
     entry.action === "EMAIL_NOTIFICATION_MANUAL_COMPOSE_OPENED" &&
     entry.details.includes("REJECTED")
+  ));
+});
+
+test("manual HTML draft failure does not undo the saved approval", () => {
+  const harness = createHarness({ draftFailure: "Gmail draft quota exceeded." });
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+  const result = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
+    notificationMethod: "MANUAL",
+    actor: "Secretariat Administrator"
+  });
+
+  assert.equal(result.data.registration.status, "APPROVED");
+  assert.equal(result.data.registration.notificationStatus, "MANUAL_COMPOSE_FAILED");
+  assert.equal(result.data.manualEmail.draftError, "Gmail draft quota exceeded.");
+  assert.equal(harness.registrations()[0].status, "APPROVED");
+  assert.equal(harness.sentEmails.length, 0);
+  assert.ok(harness.auditLog().some(entry =>
+    entry.action === "EMAIL_NOTIFICATION_MANUAL_COMPOSE_FAILED"
   ));
 });
 
@@ -664,8 +717,12 @@ test("rejection notification sends one respectful email and repeated rejection d
 
   assert.equal(repeated.data.unchanged, true);
   assert.equal(harness.sentEmails.length, 1);
-  assert.match(harness.sentEmails[0][1], /Registration Decision/);
+  assert.equal(harness.sentEmails[0][1],
+    "AIPS MUN 2026 | Registration Rejection Notice");
   assert.match(harness.sentEmails[0][3].htmlBody, /REJECTED/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /background-color:#080d18/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /COMMITTEE ASSIGNMENT/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /REGISTRATION DETAILS/);
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate One/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
@@ -695,9 +752,9 @@ test("a genuine decision change sends the notification for the new status", () =
     });
   }
   assert.equal(harness.sentEmails.length, 3);
-  assert.match(harness.sentEmails[0][3].htmlBody, /CONFIRMED/);
+  assert.match(harness.sentEmails[0][3].htmlBody, />APPROVED</);
   assert.match(harness.sentEmails[1][3].htmlBody, />REJECTED</);
-  assert.match(harness.sentEmails[2][3].htmlBody, /CONFIRMED/);
+  assert.match(harness.sentEmails[2][3].htmlBody, />APPROVED</);
   assert.equal(harness.registrations()[0].notificationStatus, "SENT");
   assert.equal(harness.auditLog().filter(entry => entry.action === "EMAIL_NOTIFICATION_SENT").length, 3);
 });
@@ -914,7 +971,7 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(script, /window\.location\.hash/);
   assert.match(script, /new Set\(\["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"\]\)/);
   assert.match(script, /window\.open\("about:blank", "_blank"\)/);
-  assert.match(script, /new URL\("https:\/\/mail\.google\.com\/mail\/"\)/);
+  assert.match(script, /new URL\(email\.draftUrl\)/);
   assert.match(script, /Registration ID/);
   assert.match(script, /Registration date/);
   assert.match(script, /body: JSON\.stringify\(\{ action: "removeRegistration"/);
@@ -952,8 +1009,8 @@ test("approval popup presents the delegate's two actual preferences and requires
   assert.match(script, /fillSlotOptions\(country\)/);
   assert.match(script, /Choose Email Notification Method/);
   assert.match(script, /Manual Email \(Open Gmail\)/);
-  assert.match(script, /createGmailComposeUrl/);
-  assert.match(script, /view:\s*"cm"/);
+  assert.match(script, /createGmailDraftUrl/);
+  assert.match(script, /email\.draftUrl/);
   assert.match(script, /notificationMethod/);
   assert.doesNotMatch(script, /navigator\.clipboard/);
   assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);

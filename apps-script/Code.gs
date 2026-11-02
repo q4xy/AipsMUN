@@ -239,7 +239,7 @@ function decideRegistration_(request) {
   }
   let manualEmail;
   let manualRecipient = "";
-  const manualNotificationNote = "Gmail compose opened; email delivery is unconfirmed.";
+  const manualNotificationNote = "HTML Gmail draft created; email delivery is unconfirmed.";
   if (["APPROVED", "REJECTED"].includes(targetStatus) &&
       notificationMethod === "MANUAL") {
     const emailEntry = Object.entries(registration.responses || {}).find(function (entry) {
@@ -288,11 +288,12 @@ function decideRegistration_(request) {
              registration.allocationSlot !== finalSlot))) {
         throw backendError_(409, "This registration is already approved with a different allocation.");
       }
-      if (notificationMethod === "MANUAL") {
+      if (notificationMethod === "MANUAL" &&
+          !["SENT", "MANUAL_COMPOSE_OPENED"].includes(registration.notificationStatus)) {
         manualEmail = buildManualDecisionEmail_(registration, targetStatus, manualRecipient);
-      }
-      if (notificationMethod === "MANUAL" && registration.notificationStatus !== "SENT") {
-        markManualComposeOpened_(sheet, index + 2, registration, targetStatus, manualNotificationNote);
+        manualEmail = createManualDecisionDraft_(
+          sheet, index + 2, registration, targetStatus, manualEmail, manualNotificationNote
+        );
       } else if (notificationMethod === "MANUAL") {
         manualEmail = null;
       }
@@ -313,11 +314,13 @@ function decideRegistration_(request) {
   }
   if (registration.status === targetStatus) {
     if (notificationMethod === "MANUAL") {
-      if (registration.notificationStatus === "SENT") {
+      if (["SENT", "MANUAL_COMPOSE_OPENED"].includes(registration.notificationStatus)) {
         return { registration: registration, unchanged: true };
       }
       manualEmail = buildManualDecisionEmail_(registration, targetStatus, manualRecipient);
-      markManualComposeOpened_(sheet, index + 2, registration, targetStatus, manualNotificationNote);
+      manualEmail = createManualDecisionDraft_(
+        sheet, index + 2, registration, targetStatus, manualEmail, manualNotificationNote
+      );
     }
     return {
       registration: registration,
@@ -375,7 +378,7 @@ function decideRegistration_(request) {
     values[9] = actor;
   }
   if (notificationMethod === "MANUAL") {
-    values[13] = "MANUAL_COMPOSE_OPENED";
+    values[13] = "MANUAL_COMPOSE_PENDING";
     values[14] = now;
     values[15] = manualNotificationNote;
   }
@@ -392,18 +395,14 @@ function decideRegistration_(request) {
     registration.rejectedBy = actor;
   }
   if (notificationMethod === "MANUAL") {
-    registration.notificationStatus = "MANUAL_COMPOSE_OPENED";
+    registration.notificationStatus = "MANUAL_COMPOSE_PENDING";
     registration.notificationAt = now;
     registration.notificationError = manualNotificationNote;
   }
   if (["APPROVED", "REJECTED"].includes(targetStatus) &&
       notificationMethod === "MANUAL") {
-    recordNotificationAudit_(
-      registration,
-      targetStatus,
-      "MANUAL_COMPOSE_OPENED",
-      manualNotificationNote,
-      now
+    manualEmail = createManualDecisionDraft_(
+      sheet, row, registration, targetStatus, manualEmail, manualNotificationNote
     );
   } else if (targetStatus === "APPROVED" || targetStatus === "REJECTED") {
     sendDecisionNotification_(sheet, row, registration, targetStatus, now);
@@ -435,20 +434,35 @@ function decideRegistration_(request) {
 function buildManualDecisionEmail_(registration, status, recipient) {
   return {
     to: recipient,
-    subject: status === "APPROVED"
-      ? "AIPS MUN 2026 | Registration Approval Confirmation"
-      : "AIPS MUN 2026 | Registration Rejection Notice",
-    body: buildDecisionEmailText_(registration, status)
+    subject: decisionEmailSubject_(status),
+    body: buildDecisionEmailText_(registration, status),
+    htmlBody: buildDecisionEmailHtml_(registration, status)
   };
 }
 
-function markManualComposeOpened_(sheet, row, registration, status, note) {
+function createManualDecisionDraft_(sheet, row, registration, status, email, note) {
+  let outcome = "MANUAL_COMPOSE_OPENED";
+  let details = note;
+  try {
+    const draft = GmailApp.createDraft(email.to, email.subject, email.body, {
+      htmlBody: email.htmlBody,
+      name: "AIPS MUN 2026 Secretariat"
+    });
+    const account = String(Session.getEffectiveUser().getEmail() || "");
+    email.draftUrl = "https://mail.google.com/mail/u/0/?authuser=" +
+      encodeURIComponent(account) + "#drafts/" + encodeURIComponent(draft.getId());
+  } catch (error) {
+    outcome = "MANUAL_COMPOSE_FAILED";
+    details = String(error.message || "The Gmail HTML draft could not be created.");
+    email.draftError = details;
+  }
   const timestamp = new Date().toISOString();
-  registration.notificationStatus = "MANUAL_COMPOSE_OPENED";
+  registration.notificationStatus = outcome;
   registration.notificationAt = timestamp;
-  registration.notificationError = note;
+  registration.notificationError = outcome === "MANUAL_COMPOSE_OPENED" ? note : details;
   persistNotification_(sheet, row, registration);
-  recordNotificationAudit_(registration, status, "MANUAL_COMPOSE_OPENED", note, timestamp);
+  recordNotificationAudit_(registration, status, outcome, details, timestamp);
+  return email;
 }
 
 function validateCountryAllocation_(committee, countryName, slotName, registrations) {
@@ -499,9 +513,7 @@ function sendDecisionNotification_(sheet, row, registration, status, timestamp) 
 
     GmailApp.sendEmail(
       recipient,
-      status === "APPROVED"
-        ? "AIPS MUN 2026 | Participation Confirmed"
-        : "AIPS MUN 2026 | Registration Decision",
+      decisionEmailSubject_(status),
       buildDecisionEmailText_(registration, status),
       options
     );
@@ -585,10 +597,6 @@ function buildDecisionEmailText_(registration, status) {
 }
 
 function buildDecisionEmailHtml_(registration, status) {
-  if (status === "APPROVED" &&
-      COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)) {
-    return buildAllocationConfirmationHtml_(registration);
-  }
   const name = escapeEmailHtml_(delegateName_(registration));
   const committee = escapeEmailHtml_(
     COMMITTEE_NAMES[registration.committee] || registration.committee
@@ -596,44 +604,60 @@ function buildDecisionEmailHtml_(registration, status) {
   const id = escapeEmailHtml_(registration.id);
   const approved = status === "APPROVED";
   const heading = approved ? "APPROVED" : "REJECTED";
-  const accent = approved ? "#d8bc78" : "#c7a6a6";
+  const accent = "#d8bc78";
   const message = approved
-    ? "We are pleased to inform you that your registration for AIPS Modern United Nations 2026 has been approved."
-    : "After careful review, your registration for AIPS Modern United Nations 2026 has not been approved. We appreciate your interest and wish you the very best.";
+    ? "We are pleased to confirm that your registration for AIPS MUN 2026 has been approved by the Secretariat."
+    : "After careful review, your registration for AIPS MUN 2026 has not been approved. We appreciate your interest and wish you the very best.";
   const welcome = approved
     ? "We look forward to welcoming you to AIPS MUN 2026."
     : "Thank you for the time and effort you put into your application.";
+  const allocationRows = registration.allocatedCountry
+    ? emailDetailRow_("Allocated Country", escapeEmailHtml_(registration.allocatedCountry)) +
+      (registration.committee === "UNSC" && registration.allocationSlot
+        ? emailDetailRow_("UNSC Role", escapeEmailHtml_(registration.allocationSlot))
+        : "")
+    : "";
   return [
-    '<!doctype html><html lang="en"><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<style>@media only screen and (max-width:600px){.outer{padding:18px 10px!important}.panel{padding:28px 20px!important}.status{font-size:38px!important}.detail-label,.detail-value{display:block!important;width:100%!important;text-align:left!important;padding:5px 0!important}}</style>',
-    '</head><body style="margin:0;padding:0;background:#080d18;color:#f4f1e9;font-family:Georgia,Times New Roman,serif;">',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#080d18;"><tr><td class="outer" align="center" style="padding:42px 18px;">',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;"><tr><td class="panel" style="padding:42px;background:#111827;border:1px solid rgba(216,188,120,.35);border-radius:20px;box-shadow:0 18px 48px rgba(0,0,0,.4);">',
-    '<p style="margin:0;color:#e8d7ad;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">AIPS MUN 2026</p>',
-    '<p style="margin:8px 0 34px;color:#aab2c2;font-family:Arial,sans-serif;font-size:10px;letter-spacing:2px;">OFFICIAL DELEGATE NOTIFICATION</p>',
-    '<div style="height:1px;background:#344052;margin:0 0 30px;"></div>',
-    '<p style="margin:0 0 8px;color:#aab2c2;font-family:Arial,sans-serif;font-size:11px;letter-spacing:2px;">YOUR APPLICATION STATUS</p>',
-    '<h1 class="status" style="margin:0 0 24px;color:' + accent + ';font-family:Arial,Helvetica,sans-serif;font-size:52px;line-height:1.05;letter-spacing:2px;">' + heading + '</h1>',
-    '<p style="margin:0 0 14px;color:#f4f1e9;font-family:Arial,sans-serif;font-size:19px;font-weight:bold;">' + (approved ? "Congratulations, " + name + "!" : "Dear " + name + ",") + '</p>',
-    '<p style="margin:0 0 28px;color:#c5cad3;font-family:Arial,sans-serif;font-size:15px;line-height:1.8;">' + message + '</p>',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;background:#182235;border:1px solid #3a4351;border-radius:14px;"><tr><td style="padding:22px 24px;">',
-    '<p style="margin:0 0 10px;color:#d8bc78;font-family:Arial,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2px;">COMMITTEE ASSIGNMENT</p>',
-    '<p style="margin:0;color:#fff;font-family:Georgia,serif;font-size:21px;line-height:1.4;">' + committee + '</p>',
-    '</td></tr></table>',
-    '<p style="margin:0 0 12px;color:#d8bc78;font-family:Arial,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2px;">REGISTRATION DETAILS</p>',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 28px;font-family:Arial,sans-serif;font-size:13px;">',
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>',
+    '<body style="width:100%;margin:0;padding:0;background-color:#080d18;color:#f4f1e9;font-family:Arial,Helvetica,sans-serif;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#080d18;"><tr>',
+    '<td align="center" style="padding:36px 14px;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;background-color:#111827;border:1px solid #665a3e;border-radius:16px;">',
+    '<tr><td style="padding:36px 34px;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">',
+    '<tr><td style="padding:0 0 8px;color:#e8d7ad;font-family:Georgia,Times New Roman,serif;font-size:15px;font-weight:bold;letter-spacing:2px;">AIPS MUN 2026</td></tr>',
+    '<tr><td style="padding:0 0 24px;color:#aab2c2;font-size:10px;font-weight:bold;letter-spacing:2px;">OFFICIAL DELEGATE NOTIFICATION</td></tr>',
+    '<tr><td style="height:1px;background-color:#344052;font-size:1px;line-height:1px;">&nbsp;</td></tr>',
+    '<tr><td style="padding:24px 0 6px;color:#aab2c2;font-size:11px;font-weight:bold;letter-spacing:2px;">YOUR APPLICATION STATUS</td></tr>',
+    '<tr><td style="padding:0 0 18px;color:' + accent + ';font-family:Arial,Helvetica,sans-serif;font-size:38px;font-weight:bold;line-height:1.1;letter-spacing:2px;">' + heading + '</td></tr>',
+    '<tr><td style="padding:0 0 10px;color:#f4f1e9;font-size:18px;font-weight:bold;">' + (approved ? "Congratulations, " + name + "!" : "Dear " + name + ",") + '</td></tr>',
+    '<tr><td style="padding:0 0 24px;color:#c5cad3;font-size:14px;line-height:1.8;">' + message + '</td></tr>',
+    '<tr><td style="padding:0 0 22px;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#182235;border:1px solid #3a4351;border-radius:12px;">',
+    '<tr><td style="padding:18px 20px 6px;color:#d8bc78;font-size:10px;font-weight:bold;letter-spacing:2px;">COMMITTEE ASSIGNMENT</td></tr>',
+    '<tr><td style="padding:0 20px 18px;color:#ffffff;font-family:Georgia,Times New Roman,serif;font-size:20px;line-height:1.4;">' + committee + '</td></tr>',
+    '</table></td></tr>',
+    '<tr><td style="padding:0 0 8px;color:#d8bc78;font-size:10px;font-weight:bold;letter-spacing:2px;">REGISTRATION DETAILS</td></tr>',
+    '<tr><td style="padding:0 0 22px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;font-size:13px;">',
     emailDetailRow_("Delegate Name", name),
     emailDetailRow_("Registration ID", id),
     emailDetailRow_("Committee", committee),
     emailDetailRow_("Application Status", heading),
-    '</table>',
-    '<p style="margin:0;color:#c5cad3;font-family:Arial,sans-serif;font-size:14px;line-height:1.8;">' + welcome + '</p>',
-    '<div style="height:1px;background:#344052;margin:30px 0 18px;"></div>',
-    '<p style="margin:0 0 14px;color:#8f99a9;font-family:Arial,sans-serif;font-size:11px;line-height:1.7;">With regards,<br>Official Delegate Notification</p>',
+    allocationRows,
+    '</table></td></tr>',
+    '<tr><td style="padding:0 0 22px;color:#c5cad3;font-size:14px;line-height:1.8;">' + welcome + '</td></tr>',
+    '<tr><td style="height:1px;background-color:#344052;font-size:1px;line-height:1px;">&nbsp;</td></tr>',
+    '<tr><td style="padding:18px 0 10px;color:#8f99a9;font-size:11px;line-height:1.7;">With regards,<br>Official Delegate Notification</td></tr>',
+    '<tr><td>',
     emailSignatureHtml_("#d8bc78"),
-    '</td></tr></table></td></tr></table></body></html>'
+    '</td></tr></table></td></tr></table></td></tr></table></body></html>'
   ].join("");
+}
+
+function decisionEmailSubject_(status) {
+  return status === "APPROVED"
+    ? "AIPS MUN 2026 | Registration Approval Confirmation"
+    : "AIPS MUN 2026 | Registration Rejection Notice";
 }
 
 function buildAllocationConfirmationText_(registration) {
@@ -661,47 +685,6 @@ function buildAllocationConfirmationText_(registration) {
     "AIPS MUN 2026 Secretariat",
     OFFICIAL_CONTACT_EMAIL
   ].filter(Boolean).join("\n");
-}
-
-function buildAllocationConfirmationHtml_(registration) {
-  const name = escapeEmailHtml_(delegateName_(registration));
-  const committee = escapeEmailHtml_(
-    COMMITTEE_NAMES[registration.committee] || registration.committee
-  );
-  const country = escapeEmailHtml_(registration.allocatedCountry);
-  const id = escapeEmailHtml_(registration.id);
-  const slotRow = registration.committee === "UNSC"
-    ? '<tr><td style="padding:10px 0;color:#b8c2bb;">UNSC role</td><td align="right" style="padding:10px 0;color:#f6f5f0;font-weight:700;">' +
-      escapeEmailHtml_(registration.allocationSlot) + '</td></tr>'
-    : "";
-  return [
-    '<!doctype html><html lang="en"><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width,initial-scale=1">',
-    '<title>AIPS MUN 2026 participation confirmation</title>',
-    '<style>@media only screen and (max-width:600px){.outer{padding:18px 10px!important}.panel{padding:26px 20px!important}.details{font-size:14px!important}}</style>',
-    '</head><body style="margin:0;padding:0;background:#050605;color:#f6f5f0;font-family:Arial,Helvetica,sans-serif;">',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#050605;"><tr><td class="outer" align="center" style="padding:38px 16px;">',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;"><tr><td class="panel" style="padding:38px;background:#0d100e;border:1px solid #8e7440;border-radius:16px;">',
-    '<p style="margin:0;color:#d4bd81;font-family:Georgia,serif;font-size:13px;letter-spacing:2px;">AIPS MUN 2026</p>',
-    '<p style="margin:8px 0 28px;color:#a8aaa4;font-size:10px;letter-spacing:1.7px;">SECRETARIAT · DELEGATE CONFIRMATION</p>',
-    '<div style="height:1px;background:#514629;margin-bottom:28px;"></div>',
-    '<p style="margin:0 0 9px;color:#c7c9c1;font-size:13px;line-height:1.7;">Dear ' + name + ',</p>',
-    '<p style="margin:0 0 24px;color:#d4d6cf;font-size:14px;line-height:1.8;">We are pleased to inform you that your participation in AIPS MUN 2026 has been officially confirmed by the Secretariat.</p>',
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#102018;border:1px solid #31523d;border-radius:12px;"><tr><td style="padding:22px 22px 14px;">',
-    '<p style="margin:0 0 8px;color:#c3d6c6;font-size:10px;font-weight:700;letter-spacing:1.8px;">SEAT STATUS</p>',
-    '<p style="margin:0 0 18px;color:#9be0aa;font-size:30px;font-weight:800;letter-spacing:1.3px;">CONFIRMED</p>',
-    '<table class="details" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #31523d;font-size:13px;">',
-    '<tr><td style="padding:12px 0;color:#b8c2bb;">Committee</td><td align="right" style="padding:12px 0;color:#f6f5f0;font-weight:700;">' + committee + '</td></tr>',
-    '<tr><td style="padding:10px 0;color:#b8c2bb;">Allocated country</td><td align="right" style="padding:10px 0;color:#f6f5f0;font-weight:700;">' + country + '</td></tr>',
-    slotRow,
-    '</table></td></tr></table>',
-    '<p style="margin:24px 0 8px;color:#b8c2bb;font-size:11px;letter-spacing:1.2px;">REGISTRATION ID</p>',
-    '<p style="margin:0;color:#f6f5f0;font-family:monospace;font-size:13px;overflow-wrap:anywhere;">' + id + '</p>',
-    '<div style="height:1px;background:#514629;margin:26px 0 18px;"></div>',
-    '<p style="margin:0 0 14px;color:#aaa99f;font-size:12px;line-height:1.7;">Regards,</p>',
-    emailSignatureHtml_("#d4bd81"),
-    '</td></tr></table></td></tr></table></body></html>'
-  ].join("");
 }
 
 function emailSignatureHtml_(accent) {
