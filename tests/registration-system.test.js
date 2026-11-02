@@ -943,10 +943,33 @@ test("website inline scripts and deployment configuration parse", () => {
   assert.ok(vercel.rewrites.every(route => !route.source.includes("/committee")));
 });
 
+test("all first-party HTML pages include Vercel Web Analytics exactly once", () => {
+  const pages = [
+    "index.html",
+    "timeline.html",
+    "secretariat.html",
+    "delegate-response.html"
+  ];
+  pages.forEach(filename => {
+    const html = fs.readFileSync(path.join(__dirname, "..", filename), "utf8");
+    assert.equal(
+      (html.match(/src="\/_vercel\/insights\/script\.js"/g) || []).length,
+      1,
+      `${filename} should load the Vercel Analytics script once`
+    );
+    assert.equal(
+      (html.match(/window\.va = window\.va \|\| function/g) || []).length,
+      1,
+      `${filename} should initialize the Vercel Analytics queue once`
+    );
+    assert.match(html, /window\.va\("beforeSend", \(event\) => \{\s*const url = new URL\(event\.url\);\s*url\.searchParams\.delete\("id"\);/);
+  });
+});
+
 test("dashboard controls are wired and search and committee filters are present", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
   const requiredHandlers = [
     /approve\.addEventListener\("click"/,
     /reject\.addEventListener\("click"/,
@@ -998,7 +1021,7 @@ test("dashboard controls are wired and search and committee filters are present"
 
 test("approval popup presents the delegate's two actual preferences and requires one selection", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
   assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
   assert.match(script, /reject\.addEventListener\("click", \(\) => openRejectionNotificationDialog\(registration\)\)/);
   assert.match(script, /getCommitteePreferences\(registration\.responses\)/);

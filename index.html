@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AIPS MUN 2026 | Model United Nations</title>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    window.va("beforeSend", (event) => {
+      const url = new URL(event.url);
+      url.searchParams.delete("id");
+      return { ...event, url: url.toString() };
+    });
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
   <link rel="icon" type="image/png" href="aips-school-crest-favicon.png?v=5" />
 
   <!-- Google Fonts: Playfair Display for headings and Inter for body and interface text -->
