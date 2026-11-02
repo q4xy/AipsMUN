@@ -94,6 +94,33 @@ owner must configure and maintain SPF, DKIM, and DMARC; this Gmail sender
 configuration does not let the project configure those records on the owner's
 behalf.
 
+## Emergency Secretariat read-only backup
+
+If the Secretariat dashboard is unavailable, authorized Secretariat members
+may use the existing private spreadsheet linked to the registration Google
+Form as a read-only reference:
+
+1. Open the already-linked response spreadsheet using an authorized school
+   account. Do not change sharing settings or download/share delegate data.
+2. Open the existing `Registrations` tab and filter its `status` column to
+   `PENDING` to review records awaiting a decision. Confirm response details
+   against the matching row in the existing form-response tab when needed.
+   The `responseJson` column contains imported response fields; `id` is the
+   registration identifier and `responseKey` links the record to its source
+   spreadsheet row.
+3. Use the sheet only to identify and review pending registrations. Do not edit
+   statuses, committee assignments, allocation columns, IDs, response data, or
+   audit fields in the spreadsheet.
+4. Record approvals and rejections only through the authenticated Secretariat
+   dashboard after it is restored. This preserves existing validation,
+   capacity checks, allocation locking, and audit history. If the dashboard
+   remains unavailable, contact the system administrator; do not approve or
+   reject directly in the sheet or create a separate decision tracker.
+
+The spreadsheet and original form-response tab must remain private to
+authorized school/Secretariat accounts. Do not email, export, copy, or publicly
+share delegate records as part of this contingency procedure.
+
 ## 2. Deploy the Apps Script backend
 
 In the bound Apps Script project, choose **Deploy → Manage deployments**, edit

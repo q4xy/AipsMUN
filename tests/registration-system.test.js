@@ -966,6 +966,146 @@ test("all first-party HTML pages include Vercel Web Analytics exactly once", () 
   });
 });
 
+test("dashboard serializes status loads and ignores stale responses", async () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  const loadRegistrations = script.match(
+    /function loadRegistrations\(status\) \{([\s\S]*?)\n    \}\n\n    function isRegistrationDashboardResponse/
+  );
+  assert.ok(loadRegistrations);
+  const pendingResponses = [];
+  let activeRequests = 0;
+  let maximumConcurrentRequests = 0;
+  const renderedStatuses = [];
+  const listMessages = [];
+  const refreshStatus = { textContent: "" };
+  const retryButton = { hidden: true, disabled: false };
+  const feedback = { textContent: "" };
+  const dataFor = status => ({
+    total: 1,
+    pending: status === "PENDING" ? 1 : 0,
+    approved: status === "APPROVED" ? 1 : 0,
+    rejected: 0,
+    committees: [],
+    countryMatrix: [],
+    auditLog: [],
+    registrations: [{ id: `${status.toLowerCase()}-registration`, status }]
+  });
+  const context = {
+    activeStatus: "PENDING",
+    registrationLoadSequence: 0,
+    registrationLoadQueue: Promise.resolve(),
+    registrationViews: new Map(),
+    currentRegistrations: [],
+    currentCountryMatrix: [],
+    workspaceFeedback: feedback,
+    retryRegistrationsBtn: retryButton,
+    registrationList: { replaceChildren(message) { listMessages.push(message); } },
+    makeMessage: text => text,
+    requestJson: () => {
+      activeRequests += 1;
+      maximumConcurrentRequests = Math.max(maximumConcurrentRequests, activeRequests);
+      return new Promise((resolve, reject) => {
+        pendingResponses.push({
+          resolve: data => resolve(data),
+          reject
+        });
+      }).finally(() => { activeRequests -= 1; });
+    },
+    isRegistrationDashboardResponse(data, status) {
+      return Boolean(data &&
+        Array.isArray(data.registrations) &&
+        data.registrations.every(registration => registration.status === status));
+    },
+    document: {
+      querySelector: () => ({ classList: { add() {} } }),
+      getElementById: id => id === "refreshStatus" ? refreshStatus : { textContent: "" }
+    },
+    renderSummary() {},
+    renderCountryMatrix() {},
+    renderRegistrations(registrations) {
+      renderedStatuses.push(registrations.map(registration => registration.status));
+    },
+    showRegistrationData(data) {
+      context.renderSummary(data);
+      context.currentRegistrations = data.registrations || [];
+      context.currentCountryMatrix = data.countryMatrix || [];
+      context.renderCountryMatrix(context.currentCountryMatrix);
+      context.renderRegistrations(context.currentRegistrations);
+      if (Array.isArray(data.auditLog)) context.syncBackendAuditLog(data.auditLog);
+    },
+    syncBackendAuditLog() {},
+    Date,
+    console
+  };
+  const load = vm.runInNewContext(`(function loadRegistrations(status) {${loadRegistrations[1]}})`, context);
+  const waitForQueuedWork = () => new Promise(resolve => setImmediate(resolve));
+
+  const pendingLoad = load("PENDING");
+  await waitForQueuedWork();
+  assert.equal(pendingResponses.length, 1);
+  context.activeStatus = "APPROVED";
+  const approvedLoad = load("APPROVED");
+  pendingResponses[0].resolve(dataFor("PENDING"));
+  assert.equal(await pendingLoad, false);
+  await waitForQueuedWork();
+  assert.equal(pendingResponses.length, 2);
+  pendingResponses[1].resolve(dataFor("APPROVED"));
+  assert.equal(await approvedLoad, true);
+  assert.equal(maximumConcurrentRequests, 1);
+  assert.deepEqual(renderedStatuses, [["APPROVED"]]);
+  assert.equal(context.currentRegistrations[0].status, "APPROVED");
+
+  context.activeStatus = "PENDING";
+  const latestPendingLoad = load("PENDING");
+  await waitForQueuedWork();
+  pendingResponses[2].resolve(dataFor("PENDING"));
+  assert.equal(await latestPendingLoad, true);
+  assert.deepEqual(renderedStatuses, [["APPROVED"], ["PENDING"]]);
+  assert.equal(context.currentRegistrations[0].status, "PENDING");
+
+  const lastDisplayed = context.currentRegistrations;
+  const refreshFailure = load("PENDING");
+  await waitForQueuedWork();
+  pendingResponses[3].reject(new Error("network unavailable"));
+  assert.equal(await refreshFailure, false);
+  assert.equal(context.currentRegistrations, lastDisplayed);
+  assert.equal(retryButton.hidden, false);
+  assert.match(feedback.textContent, /last successfully loaded pending records/i);
+  assert.deepEqual(renderedStatuses, [["APPROVED"], ["PENDING"], ["PENDING"]]);
+
+  const retry = load("PENDING");
+  await waitForQueuedWork();
+  pendingResponses[4].resolve(dataFor("PENDING"));
+  assert.equal(await retry, true);
+  assert.equal(retryButton.hidden, true);
+
+  context.activeStatus = "REJECTED";
+  const unavailableView = load("REJECTED");
+  await waitForQueuedWork();
+  pendingResponses[5].reject(new Error("The server returned an unreadable response."));
+  assert.equal(await unavailableView, false);
+  assert.match(feedback.textContent, /not empty/i);
+  assert.match(listMessages.at(-1), /not an empty queue/i);
+});
+
+test("dashboard auto-refreshes every 45 seconds and exposes a retry control", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  assert.match(html, /id="retryRegistrationsBtn"[^>]*>Retry<\/button>/);
+  assert.match(script, /window\.setInterval\([\s\S]*?loadRegistrations\(activeStatus\)[\s\S]*?,\s*45000\)/);
+  assert.match(script, /retryRegistrationsBtn\.addEventListener\("click", async \(\) => \{\s*retryRegistrationsBtn\.disabled = true/);
+  assert.match(script, /AbortSignal\.timeout\(15000\)/);
+});
+
+test("homepage shows the required responsive Grade 9 and Grade 11 eligibility notice", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const stylesheet = fs.readFileSync(path.join(__dirname, "..", "atelier.css"), "utf8");
+  assert.match(html, /<p class="registration-eligibility">ELIGIBILITY: ONLY STUDENTS OF GRADES 9 AND 11<\/p>/);
+  assert.match(stylesheet, /#register \.registration-eligibility\s*\{[^}]*#f3d78a/s);
+  assert.match(stylesheet, /registration-eligibility\s*\{[^}]*font-size:\s*clamp\(/s);
+});
+
 test("dashboard controls are wired and search and committee filters are present", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");

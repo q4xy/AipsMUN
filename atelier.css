@@ -4213,6 +4213,23 @@ body:not(.subpage) #register .registration-heading {
   line-height: 1.12;
 }
 
+body:not(.subpage) #register .registration-eligibility {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.75rem auto;
+  padding: 0.65rem clamp(0.75rem, 3vw, 1.25rem);
+  border: 1px solid rgba(212, 175, 55, 0.7);
+  border-radius: 0.45rem;
+  background: linear-gradient(110deg, rgba(212, 175, 55, 0.12), rgba(7, 11, 22, 0.85));
+  color: #f3d78a;
+  font-size: clamp(0.76rem, 2.8vw, 0.95rem);
+  font-weight: 800;
+  letter-spacing: clamp(0.025em, 0.4vw, 0.09em);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 body:not(.subpage) #register .registration-copy {
   max-width: 52ch;
   margin: 0 auto;
