@@ -86,8 +86,16 @@ module.exports = async function registrationHandler(request, response) {
     return response.end(JSON.stringify({ error: "A valid registration and status are required." }));
   }
   const committee = typeof body.committee === "string" ? body.committee.trim() : "";
+  const notificationMethod = body.notificationMethod === undefined
+    ? "AUTOMATED"
+    : body.notificationMethod;
   const usesCountryAllocation =
     !COMMITTEES_WITHOUT_COUNTRY_ALLOCATION.has(committee.toUpperCase());
+  if (body.status === "APPROVED" &&
+      !["AUTOMATED", "MANUAL"].includes(notificationMethod)) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Select a valid approval email notification method." }));
+  }
   if (body.status === "APPROVED" && !committee) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Select one of the delegate's committee preferences." }));
@@ -109,6 +117,7 @@ module.exports = async function registrationHandler(request, response) {
       id,
       status: body.status,
       ...(body.status === "APPROVED" ? { committee } : {}),
+      ...(body.status === "APPROVED" ? { notificationMethod } : {}),
       ...(body.status === "APPROVED" && usesCountryAllocation ? {
         country: body.country.trim(),
         allocationSlot: body.allocationSlot.trim()

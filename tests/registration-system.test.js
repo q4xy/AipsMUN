@@ -422,6 +422,41 @@ test("approval notification sends one premium email and persists SENT", () => {
   );
 });
 
+test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+  const approval = {
+    id: registration.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "United states of america",
+    allocationSlot: "Delegate A",
+    notificationMethod: "MANUAL",
+    actor: "Secretariat Administrator"
+  };
+
+  const result = harness.post("decide", approval);
+  const repeated = harness.post("decide", approval);
+
+  assert.equal(result.data.unchanged, false);
+  assert.equal(result.data.registration.status, "APPROVED");
+  assert.equal(result.data.registration.notificationStatus, "SKIPPED");
+  assert.equal(result.data.registration.notificationError,
+    "Manual email selected; no automated email was sent.");
+  assert.equal(result.data.manualEmail.to, "one@example.test");
+  assert.equal(result.data.manualEmail.subject, "AIPS MUN 2026 | Participation Confirmed");
+  assert.match(result.data.manualEmail.body, /Dear Delegate One,/);
+  assert.match(result.data.manualEmail.body, /COMMITTEE: United Nations Security Council/);
+  assert.match(result.data.manualEmail.body, /ALLOCATED COUNTRY: United states of america/);
+  assert.match(result.data.manualEmail.body, /UNSC Role: Delegate A/);
+  assert.doesNotMatch(result.data.manualEmail.body, /\[(?:Delegate|Country|Committee)/i);
+  assert.equal(repeated.data.unchanged, true);
+  assert.equal(repeated.data.manualEmail.body, result.data.manualEmail.body);
+  assert.equal(harness.sentEmails.length, 0);
+  assert.ok(harness.auditLog().some(entry => entry.action === "EMAIL_NOTIFICATION_SKIPPED"));
+});
+
 test("IPJ and IPP approvals use committee capacity without country allocations", () => {
   const harness = createHarness();
   harness.setCapacity("IPJ", 1);
@@ -841,6 +876,10 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(html, /id="allCommitteesButton"[^>]*>All Committees/);
   assert.match(html, /id="approvedDelegates"/);
   assert.match(html, /id="rejectedDelegates"/);
+  assert.match(html, /<a href="#auditSection"><span aria-hidden="true">≡<\/span>Audit Log<\/a>/);
+  assert.match(html, /<div class="console-page" id="dashboardPage">[\s\S]*?<\/div>\s*<div class="console-page" id="auditPage" hidden>\s*<section class="audit-panel" id="auditSection"/);
+  assert.match(script, /if \(window\.location\.hash === "#auditSection"\) \{\s*setConsolePage\("audit"\)/);
+  assert.match(script, /dashboardPage\.hidden = showingAudit;\s*auditPage\.hidden = !showingAudit/);
   assert.match(script, /\/api\/committee-details\?committee=/);
   assert.match(script, /window\.location\.hash/);
   assert.match(script, /new Set\(\["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"\]\)/);
@@ -880,6 +919,10 @@ test("approval popup presents the delegate's two actual preferences and requires
   assert.match(script, /needsAllocation\(radio\.value\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === radio\.value\)/);
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
   assert.match(script, /fillSlotOptions\(country\)/);
+  assert.match(script, /Choose Email Notification Method/);
+  assert.match(script, /Manual Email \(Copy\)/);
+  assert.match(script, /notificationMethod/);
+  assert.match(script, /navigator\.clipboard\?\.writeText/);
   assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);
   const closeModal = script.match(/function closeModal\(\) \{([\s\S]*?)\n    \}/);
   assert.ok(closeModal);

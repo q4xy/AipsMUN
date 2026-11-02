@@ -231,6 +231,33 @@ function decideRegistration_(request) {
   if (index < 0) throw backendError_(404, "Registration not found.");
 
   const registration = rows[index];
+  const notificationMethod = targetStatus === "APPROVED"
+    ? String(request.notificationMethod || "AUTOMATED")
+    : "AUTOMATED";
+  if (!["AUTOMATED", "MANUAL"].includes(notificationMethod)) {
+    throw backendError_(400, "Select a valid approval email notification method.");
+  }
+  let manualEmail;
+  let manualRecipient = "";
+  const manualNotificationNote = "Manual email selected; no automated email was sent.";
+  if (targetStatus === "APPROVED" && notificationMethod === "MANUAL") {
+    const emailEntry = Object.entries(registration.responses || {}).find(function (entry) {
+      return /email/i.test(entry[0]);
+    });
+    manualRecipient = emailEntry ? String(emailEntry[1] || "").trim() : "";
+    const nameEntry = Object.entries(registration.responses || {}).find(function (entry) {
+      return /delegate name|student name|full name/i.test(entry[0]);
+    }) || Object.entries(registration.responses || {}).find(function (entry) {
+      return /\bname\b/i.test(entry[0]);
+    });
+    const delegateName = nameEntry ? String(nameEntry[1] || "").trim() : "";
+    if (!delegateName) {
+      throw backendError_(400, "A delegate name is required for a manual approval email.");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(manualRecipient) || manualRecipient.length > 254) {
+      throw backendError_(400, "A valid registered email address is required for a manual approval email.");
+    }
+  }
   let finalCountry = "";
   let finalSlot = "";
   if (targetStatus === "APPROVED") {
@@ -260,7 +287,22 @@ function decideRegistration_(request) {
              registration.allocationSlot !== finalSlot))) {
         throw backendError_(409, "This registration is already approved with a different allocation.");
       }
-      return { registration: registration, unchanged: true };
+      if (notificationMethod === "MANUAL") {
+        manualEmail = {
+          to: manualRecipient,
+          subject: "AIPS MUN 2026 | Participation Confirmed",
+          body: buildDecisionEmailText_(registration, "APPROVED")
+        };
+      }
+      return {
+        registration: registration,
+        unchanged: true,
+        ...(notificationMethod === "MANUAL" &&
+            registration.notificationStatus === "SKIPPED" &&
+            registration.notificationError === manualNotificationNote
+          ? { manualEmail: manualEmail }
+          : {})
+      };
     }
     if (usesCountryAllocation) {
       validateCountryAllocation_(selectedCommittee, finalCountry, finalSlot, rows);
@@ -285,6 +327,14 @@ function decideRegistration_(request) {
     if (approvedCount >= capacity) {
       throw backendError_(409, "The selected committee is full.");
     }
+  }
+
+  if (targetStatus === "APPROVED" && notificationMethod === "MANUAL") {
+    manualEmail = {
+      to: manualRecipient,
+      subject: "AIPS MUN 2026 | Participation Confirmed",
+      body: buildDecisionEmailText_(registration, "APPROVED")
+    };
   }
 
   const now = new Date().toISOString();
@@ -314,6 +364,11 @@ function decideRegistration_(request) {
   if (targetStatus === "APPROVED") {
     values[6] = now;
     values[7] = actor;
+    if (notificationMethod === "MANUAL") {
+      values[13] = "SKIPPED";
+      values[14] = now;
+      values[15] = manualNotificationNote;
+    }
   } else if (targetStatus === "REJECTED") {
     values[8] = now;
     values[9] = actor;
@@ -326,11 +381,24 @@ function decideRegistration_(request) {
   if (targetStatus === "APPROVED") {
     registration.approvedAt = now;
     registration.approvedBy = actor;
+    if (notificationMethod === "MANUAL") {
+      registration.notificationStatus = "SKIPPED";
+      registration.notificationAt = now;
+      registration.notificationError = manualNotificationNote;
+    }
   } else if (targetStatus === "REJECTED") {
     registration.rejectedAt = now;
     registration.rejectedBy = actor;
   }
-  if (targetStatus === "APPROVED" || targetStatus === "REJECTED") {
+  if (targetStatus === "APPROVED" && notificationMethod === "MANUAL") {
+    recordNotificationAudit_(
+      registration,
+      targetStatus,
+      "SKIPPED",
+      manualNotificationNote,
+      now
+    );
+  } else if (targetStatus === "APPROVED" || targetStatus === "REJECTED") {
     sendDecisionNotification_(sheet, row, registration, targetStatus, now);
   }
   recordAuditLogEntry_({
@@ -350,7 +418,11 @@ function decideRegistration_(request) {
         : "") +
       "."
   });
-  return { registration: registration, unchanged: false };
+  return {
+    registration: registration,
+    unchanged: false,
+    ...(manualEmail ? { manualEmail: manualEmail } : {})
+  };
 }
 
 function validateCountryAllocation_(committee, countryName, slotName, registrations) {
