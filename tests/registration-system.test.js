@@ -1263,7 +1263,12 @@ test("website inline scripts and deployment configuration parse", () => {
       );
       assert.match(html, /className = "registration-inline-details"/);
       assert.match(html, /findSchoolResponse\(responses\)/);
-      assert.match(html, /viewLink\.target = "_blank"/);
+      assert.match(html, /viewLink\.addEventListener\("click", event => \{\s*event\.preventDefault\(\);\s*openRegistrationResponse\(registration, viewLink\)/);
+      assert.match(html, /id="registrationResponseOverlay"[^>]*role="dialog"/);
+      assert.match(html, /title: "Committee preferences"/);
+      assert.match(html, /title: "Country preferences"/);
+      assert.match(html, /title: "Justification"/);
+      assert.match(html, /Object\.entries\(responses\)\.forEach\(entry =>/);
       assert.match(
         html,
         /hiddenAccessTrigger\.addEventListener\("click", async \(\) => \{\s*try \{\s*await requestJson\("\/api\/auth"\);\s*window\.location\.assign\(DASHBOARD_PATH\)/
@@ -1495,7 +1500,7 @@ test("dashboard controls are wired and search and committee filters are present"
     /approve\.addEventListener\("click"/,
     /reject\.addEventListener\("click"/,
     /removeRegistrationBtn\.addEventListener\("click"/,
-    /viewLink\.target = "_blank"/,
+    /viewLink\.addEventListener\("click", event => \{\s*event\.preventDefault\(\);\s*openRegistrationResponse\(registration, viewLink\)/,
     /allCommitteesButton"\)\.addEventListener\("click"/,
     /window\.addEventListener\("hashchange", handleCommitteeSelection\)/,
     /modalCloseBtn\.addEventListener\("click"/,
@@ -1517,6 +1522,11 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(script, /allocationDetails\.append\(makeElement\("summary", "Allocation details"\)\)/);
   assert.match(script, /portfolioEntries\.forEach\(\(\[label, value\]\) =>/);
   assert.match(stylesheet, /\.registration-inline-details\s*>\s*summary/);
+  assert.match(stylesheet, /registration-inline-details\s*>\s*summary::after/);
+  assert.match(stylesheet, /grid-template-columns:\s*82px 76px minmax\(140px, 1fr\)/);
+  assert.match(script, /removeRegistrationBtn\.addEventListener\("click", \(\) => openRemoveRegistrationDialog\(registration\)\)/);
+  assert.match(script, /modalTitle\.textContent = "Remove Registration"/);
+  assert.match(script, /onModalConfirm = async \(\) => \{[\s\S]*?action: "removeRegistration"/);
   assert.match(html, /card\.href = `#committee=/);
   assert.doesNotMatch(html, /Clear Slots|Restore Slots|clearSlots|restoreSlots|card\.target\s*=/);
   assert.match(html, /id="allCommitteesButton"[^>]*>All Committees/);
