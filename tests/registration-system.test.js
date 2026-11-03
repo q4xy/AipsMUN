@@ -1259,8 +1259,13 @@ test("website inline scripts and deployment configuration parse", () => {
       assert.match(html, /className = "registrations-table"/);
       assert.match(
         html,
-        /\[\s*"Delegate",\s*"Email",\s*"Final Committee \/ Allocation",\s*"Submitted portfolio preferences",\s*"Submitted",\s*"Status",\s*"Details",\s*"Actions"\s*\]/
+        /\[\s*"Delegate",\s*"Email",\s*"School",\s*"Final Committee",\s*"Portfolio Preferences",\s*"Submitted",\s*"Status",\s*"Actions"\s*\]/
       );
+      assert.match(html, /id="responseModalOverlay"[^>]*role="dialog"/);
+      assert.match(html, /title: "Committee preferences"/);
+      assert.match(html, /title: "Country preferences"/);
+      assert.match(html, /title: "Justification"/);
+      assert.match(html, /Object\.entries\(responses\)\.forEach\(entry =>/);
       assert.match(
         html,
         /hiddenAccessTrigger\.addEventListener\("click", async \(\) => \{\s*try \{\s*await requestJson\("\/api\/auth"\);\s*window\.location\.assign\(DASHBOARD_PATH\)/
@@ -1492,7 +1497,7 @@ test("dashboard controls are wired and search and committee filters are present"
     /approve\.addEventListener\("click"/,
     /reject\.addEventListener\("click"/,
     /removeRegistrationBtn\.addEventListener\("click"/,
-    /viewLink\.target = "_blank"/,
+    /viewResponseButton\.addEventListener\("click", \(\) => openResponseModal\(registration\)\)/,
     /allCommitteesButton"\)\.addEventListener\("click"/,
     /window\.addEventListener\("hashchange", handleCommitteeSelection\)/,
     /modalCloseBtn\.addEventListener\("click"/,
@@ -1501,11 +1506,22 @@ test("dashboard controls are wired and search and committee filters are present"
     /logoutButton"\)\.addEventListener\("click"/,
     /statusTabs\.forEach\(tab => tab\.addEventListener\("click"/,
     /queueSearch\.addEventListener\("input"/,
-    /committeeFilter\.addEventListener\("change"/
+    /committeeFilter\.addEventListener\("change"/,
+    /portfolioFilter\.addEventListener\("change"/
   ];
   requiredHandlers.forEach(handler => assert.match(script, handler));
   assert.match(html, /id="queueSearch" type="search"/);
   assert.match(html, /id="committeeFilter"/);
+  assert.match(html, /id="portfolioFilter"/);
+  ["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"].forEach(portfolio =>
+    assert.match(html, new RegExp(`<option value="${portfolio}">${portfolio}<\\/option>`))
+  );
+  assert.match(script, /findResponse\(responses, \/\\bschool\\b\|institution\/i\)/);
+  assert.match(script, /school \|\| "—"/);
+  assert.match(script, /preferenceCell\.append\(makeElement\("span", summary, "portfolio-summary"\)\)/);
+  assert.match(script, /section\.append\(fields\)/);
+  assert.match(script, /responseModalContent\.append\(section\)/);
+  assert.match(stylesheet, /\.response-modal-content\s*\{[^}]*overflow:\s*auto/s);
   assert.match(html, /card\.href = `#committee=/);
   assert.doesNotMatch(html, /Clear Slots|Restore Slots|clearSlots|restoreSlots|card\.target\s*=/);
   assert.match(html, /id="allCommitteesButton"[^>]*>All Committees/);
