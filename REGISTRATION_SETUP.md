@@ -54,8 +54,17 @@ included in this repository.
    committee-preference fields. The dashboard presents those submitted values
    for approval; Apps Script validates the selected preference and stores its
    normalized committee code in the existing `committee` registration field.
-   The dashboard also displays any other portfolio-related answers present in
-   the response. This final assignment drives capacity counts, committee lists,
+   The approval dialog and **View Response** retain the other submitted
+   portfolio answers; the queue shows a compact first-preference preview.
+   The delegate identity uses the response column headed `School Name`
+   (optionally prefixed `Q7.`); an empty or absent answer is shown as
+   `School: Not provided`. If the actual form question is renamed, verify its
+   exact response-sheet header and update the dashboard mapping; do not infer
+   a school from an email address. **View Response** still displays every
+   original field. Timestamps with an explicit timezone are displayed in
+   India Standard Time; timezone-less values remain as recorded rather than
+   being converted with a guessed timezone.
+   This final assignment drives capacity counts, committee lists,
    and approval email content; the original Form Responses data remains
    unchanged.
 9. The configured capacities start at 20, 20, 20, 6, and 6; available slots

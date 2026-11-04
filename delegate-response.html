@@ -319,6 +319,22 @@
       color: #FFFFFF;
     }
 
+    body.response-view-body { background: #0b1420; color: #e8eef5; }
+    .response-header-card, .question-card, .response-loading, .response-error {
+      border-color: #304257;
+      background: #1c2b3b;
+      color: #e8eef5;
+    }
+    .response-delegate-school { margin: 0 0 0.3rem; color: #c0cdda; overflow-wrap: anywhere; }
+    .response-meta-chip { border-color: #40586c; background: #203548; color: #e8eef5; }
+    .response-badges-row { border-color: #304257; }
+    .response-nav-link { border-color: #3c8277; background: #1b403e; color: #c2f0e5; }
+    .response-nav-link:hover { border-color: #70c4b3; background: #28554e; }
+    .status-badge-pending { border-color: #866c3b; background: #362d1b; color: #f5d69c; }
+    .status-badge-approved { border-color: #397c64; background: #193b30; color: #a7e8ca; }
+    .status-badge-rejected { border-color: #875359; background: #3c252c; color: #ffc0c1; }
+    .question-title, .answer-text { overflow-wrap: anywhere; }
+
     /* Print styles */
     @media print {
       body.response-view-body {
@@ -337,8 +353,15 @@
       .question-card {
         box-shadow: none !important;
         border: 1px solid #CCCCCC !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
         page-break-inside: avoid;
       }
+      .response-delegate-name, .response-delegate-school, .response-delegate-email,
+      .question-title, .answer-text, .response-meta-chip, .response-meta-chip strong {
+        color: #000000 !important;
+      }
+      .response-meta-chip, .response-status-badge { background: #FFFFFF !important; color: #000000 !important; }
       .response-section-title {
         color: #000000 !important;
       }
@@ -370,6 +393,7 @@
     </div>
   </div>
 
+  <script src="/secretariat-utils.js"></script>
   <script>
     (function() {
       const stateContainer = document.getElementById("stateContainer");
@@ -467,7 +491,8 @@
           ? "status-badge-approved"
           : (status === "REJECTED" ? "status-badge-rejected" : "status-badge-pending");
 
-        const submittedDate = reg.submittedAt ? new Date(reg.submittedAt).toLocaleString() : "Unknown";
+        const submittedDate = SecretariatUtils.formatTimestamp(reg.submittedAt);
+        const school = SecretariatUtils.schoolName(responses) || "Not provided";
 
         const questionEntries = Object.entries(responses);
 
@@ -478,6 +503,7 @@
         html.push('  <div class="response-header-meta-row">');
         html.push('    <div>');
         html.push('      <h1 class="response-delegate-name">' + escapeHtml(delegateName) + '</h1>');
+        html.push('      <p class="response-delegate-school">School: ' + escapeHtml(school) + '</p>');
         html.push('      <p class="response-delegate-email">' + escapeHtml(email) + '</p>');
         html.push('    </div>');
         html.push('    <div>');
@@ -487,7 +513,7 @@
 
         html.push('  <div class="response-badges-row">');
         html.push('    <div class="response-meta-chip"><strong>Committee:</strong> ' + escapeHtml(reg.committee || "Not Assigned") + '</div>');
-        html.push('    <div class="response-meta-chip"><strong>Submitted:</strong> ' + escapeHtml(submittedDate) + '</div>');
+        html.push('    <div class="response-meta-chip" title="' + escapeHtml(reg.submittedAt) + '"><strong>Submitted:</strong> ' + escapeHtml(submittedDate) + '</div>');
         html.push('    <div class="response-meta-chip"><strong>ID:</strong> <code style="font-family:monospace; font-size:0.8rem;">' + escapeHtml(reg.id || "N/A") + '</code></div>');
         if (reg.approvedBy) {
           html.push('    <div class="response-meta-chip"><strong>Approved By:</strong> ' + escapeHtml(reg.approvedBy) + '</div>');

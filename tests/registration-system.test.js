@@ -307,6 +307,18 @@ test("registration sync installs one spreadsheet trigger and safely backfills Fo
   assert.equal(harness.context.verifyRegistrationSync().pendingImportCount, 0);
 });
 
+test("school name survives form sync and both authorized registration response shapes", () => {
+  const harness = createHarness();
+  harness.formSheet.rows[0].push("School Name");
+  harness.formSheet.rows[1].push("Alwin International Public School");
+  harness.submitRow(2);
+  const list = harness.post("registrations", { status: "PENDING" }).data.registrations;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].responses["School Name"], "Alwin International Public School");
+  const detail = harness.post("getRegistration", { id: list[0].id }).data.registration;
+  assert.equal(detail.responses["School Name"], "Alwin International Public School");
+});
+
 test("system health monitors real sync state, logs safely, and alerts once until recovery", () => {
   const harness = createHarness();
   harness.setScriptProperty("REGISTRATION_HEALTH_ALERT_EMAIL", "admin@example.test");
@@ -1259,7 +1271,7 @@ test("website inline scripts and deployment configuration parse", () => {
       assert.match(html, /className = "registrations-table"/);
       assert.match(
         html,
-        /\[\s*"Delegate",\s*"Email",\s*"Final Committee \/ Allocation",\s*"Submitted portfolio preferences",\s*"Submitted",\s*"Status",\s*"Details",\s*"Actions"\s*\]/
+        /\[\s*"Delegate",\s*"Final Committee \/ Allocation",\s*"Submitted portfolio preferences",\s*"Submitted",\s*"Status",\s*"Actions"\s*\]/
       );
       assert.match(
         html,
@@ -1327,6 +1339,7 @@ test("dashboard serializes status loads and ignores stale responses", async () =
   const refreshStatus = { textContent: "" };
   const retryButton = { hidden: true, disabled: false };
   const feedback = { textContent: "" };
+  const queueCount = { textContent: "" };
   const dataFor = status => ({
     total: 1,
     pending: status === "PENDING" ? 1 : 0,
@@ -1364,8 +1377,8 @@ test("dashboard serializes status loads and ignores stale responses", async () =
         data.registrations.every(registration => registration.status === status));
     },
     document: {
-      querySelector: () => ({ classList: { add() {} } }),
-      getElementById: id => id === "refreshStatus" ? refreshStatus : { textContent: "" }
+      querySelector: () => ({ classList: { add() {}, remove() {} } }),
+      getElementById: id => id === "refreshStatus" ? refreshStatus : id === "queueCount" ? queueCount : { textContent: "" }
     },
     renderSummary() {},
     renderCountryMatrix() {},
@@ -1433,6 +1446,8 @@ test("dashboard serializes status loads and ignores stale responses", async () =
   assert.equal(await unavailableView, false);
   assert.match(feedback.textContent, /not empty/i);
   assert.match(listMessages.at(-1), /not an empty queue/i);
+  assert.equal(queueCount.textContent, "Registration data unavailable");
+  assert.equal(context.currentRegistrations, null);
 });
 
 test("dashboard auto-refreshes every 45 seconds and exposes a retry control", () => {
@@ -1472,7 +1487,7 @@ test("System Health is a separate responsive portal view backed by live diagnost
   assert.match(script, /openSystemSyncConfirmation/);
   assert.match(script, /confirmed: true/);
   assert.match(stylesheet, /\.health-connection-grid\s*\{[^}]*repeat\(4,/);
-  assert.match(stylesheet, /@media \(max-width: 760px\)[\s\S]*?\.health-connection-grid/);
+  assert.match(stylesheet, /@media \(max-width: 900px\)[\s\S]*?\.health-connection-grid/);
   assert.match(stylesheet, /@media \(max-width: 580px\)[\s\S]*?\.health-activity-table/);
 });
 
