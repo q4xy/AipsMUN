@@ -1271,8 +1271,29 @@ test("website inline scripts and deployment configuration parse", () => {
       assert.match(html, /className = "registrations-table"/);
       assert.match(
         html,
-        /\[\s*"Delegate",\s*"Final Committee \/ Allocation",\s*"Submitted portfolio preferences",\s*"Submitted",\s*"Status",\s*"Actions"\s*\]/
+        /\[\s*"Delegate",\s*"First Portfolio Preference",\s*"Second Portfolio Preference",\s*"Submitted",\s*"Status",\s*"Actions"\s*\]/
       );
+      assert.doesNotMatch(html, /"Final Committee \/ Allocation"/);
+      assert.match(html, /preferenceCell\("1st Preference"\)/);
+      assert.match(html, /preferenceCell\("2nd Preference"\)/);
+      assert.match(html, /preference\?\.display && preference\.display\.trim\(\) && preference\.display !== "—"[\s\S]*"Not provided"/);
+      assert.match(html, /viewResponseButton\.addEventListener\("click", \(\) => openRegistrationResponse\(registration\)\)/);
+      assert.doesNotMatch(html, /viewLink\.href = `\/delegate-response\.html/);
+      assert.match(html, /Object\.entries\(responses\)\.forEach\(\(\[label, value\]\) => \{/);
+      assert.match(html, /appendResponseField\(sections\.get\(sectionName\)\.fields, label, value\)/);
+      assert.match(html, /description = makeElement\("dd", responseValueForDisplay\(value\)\)/);
+      assert.match(html, /modalOverlay\.classList\.add\("response-modal-active"\)/);
+      assert.match(html, /managementView\.inert = true/);
+      assert.match(html, /document\.body\.style\.overflow = "hidden"/);
+      assert.match(html, /document\.body\.style\.overflow = modalPreviousBodyOverflow/);
+      assert.match(html, /window\.scrollTo\(0, modalPreviousScrollY\)/);
+      assert.match(html, /currentTrigger\.focus\(\{ preventScroll: true \}\)/);
+      assert.match(html, /button\.dataset\.registrationId === modalReturnFocusRegistrationId/);
+      assert.match(html, /event\.key === "Escape"/);
+      assert.match(html, /document\.addEventListener\("focusin"/);
+      assert.match(html, /event\.key === "Tab"/);
+      assert.match(html, /modalOverlay\.addEventListener\("click", event => \{\s*if \(event\.target === modalOverlay\) closeModal\(\)/);
+      assert.match(html, /id="monochromeModalOverlay" role="dialog" aria-modal="true"/);
       assert.match(
         html,
         /hiddenAccessTrigger\.addEventListener\("click", async \(\) => \{\s*try \{\s*await requestJson\("\/api\/auth"\);\s*window\.location\.assign\(DASHBOARD_PATH\)/
@@ -1282,6 +1303,12 @@ test("website inline scripts and deployment configuration parse", () => {
       assert.match(html, /window\.location\.assign\(LOGIN_PATH\)/);
       const stylesheet = fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8");
       assert.match(stylesheet, /\.hidden-access-trigger\s*\{[^}]*width:\s*35px;[^}]*height:\s*35px;/s);
+      assert.match(stylesheet, /\.response-modal-active \.modal-footer\s*\{\s*display:\s*none;/);
+      assert.doesNotMatch(stylesheet, /\.submitted-preferences-cell|\.registration-allocation|\.committee-label/);
+      assert.match(stylesheet, /\.registrations-table th:nth-child\(2\) \{ width: 16%; \}/);
+      assert.match(stylesheet, /white-space:\s*pre-wrap/);
+      assert.match(stylesheet, /env\(safe-area-inset-bottom\)/);
+      assert.match(stylesheet, /@media \(prefers-reduced-motion: reduce\)/);
     }
     if (filename === "delegate-response.html") {
       assert.doesNotMatch(html, /<dialog|bypass-login|access code/i);
@@ -1507,7 +1534,7 @@ test("dashboard controls are wired and search and committee filters are present"
     /approve\.addEventListener\("click"/,
     /reject\.addEventListener\("click"/,
     /removeRegistrationBtn\.addEventListener\("click"/,
-    /viewLink\.target = "_blank"/,
+    /viewResponseButton\.addEventListener\("click", \(\) => openRegistrationResponse\(registration\)\)/,
     /allCommitteesButton"\)\.addEventListener\("click"/,
     /window\.addEventListener\("hashchange", handleCommitteeSelection\)/,
     /modalCloseBtn\.addEventListener\("click"/,
@@ -1554,6 +1581,45 @@ test("dashboard controls are wired and search and committee filters are present"
   assert.match(stylesheet, /--bg-card-subtle:\s*#202020/i);
   assert.match(stylesheet, /backdrop-filter:\s*blur\(/);
   assert.match(stylesheet, /rgba\(23,\s*23,\s*23,\s*0\./);
+});
+
+test("registration preference fields map to the submitted first and second form answers", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  const helperSource = script.match(/function getCommitteePreferences\(responses\) \{[\s\S]*?\n    \}/)?.[0];
+  assert.ok(helperSource, "the verified committee-preference mapper should be available");
+  const getCommitteePreferences = vm.runInNewContext(`(${helperSource})`, {
+    formatValue: value => value === null || value === undefined || value === "" ? "—" : String(value),
+    committeeCodeFromPreference: value => value
+  });
+  const preferences = JSON.parse(JSON.stringify(getCommitteePreferences({
+    "1st Committee Preference": "UNSC",
+    "2nd Committee Preference": "Economic and Social Council"
+  })));
+  assert.deepEqual(
+    preferences.map(({ label, sourceLabel, display }) => [label, sourceLabel, display]),
+    [
+      ["1st Preference", "1st Committee Preference", "UNSC"],
+      ["2nd Preference", "2nd Committee Preference", "Economic and Social Council"]
+    ]
+  );
+  assert.equal(getCommitteePreferences({
+    "1st Committee Preference": "UNSC"
+  }).some(preference => preference.label === "2nd Preference"), false);
+});
+
+test("response values remain complete text and are safely rendered as text", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  const formatterSource = script.match(/function responseValueForDisplay\(value\) \{[\s\S]*?\n    \}/)?.[0];
+  assert.ok(formatterSource, "the response formatter should be available");
+  const responseValueForDisplay = vm.runInNewContext(`(${formatterSource})`);
+  assert.equal(responseValueForDisplay("<script>alert(1)</script>"), "<script>alert(1)</script>");
+  assert.equal(responseValueForDisplay("First line\nSecond line"), "First line\nSecond line");
+  assert.equal(responseValueForDisplay(""), "Not provided");
+  assert.equal(responseValueForDisplay([null, ""]), "Not provided, Not provided");
+  assert.match(script, /element\.textContent = text/);
+  assert.match(script, /description = makeElement\("dd", responseValueForDisplay\(value\)\)/);
 });
 
 test("approval popup presents the delegate's two actual preferences and requires one selection", () => {
