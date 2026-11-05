@@ -616,23 +616,38 @@ test("country matrix matches workbook countries and preserves single- and dual-d
   ));
 });
 
-test("North Korea is added to existing ECOSOC Config matrix without overwriting allocation states", () => {
+test("missing workbook countries are restored in every Config matrix without overwriting states", () => {
   const harness = createHarness();
   const config = harness.sheets.get("Config");
-  const rowIndex = config.rows.findIndex(row => row[0] === "countryMatrix.ECOSOC");
-  const existingMatrix = JSON.parse(config.rows[rowIndex][1])
+  const ecosocRow = config.rows.findIndex(row => row[0] === "countryMatrix.ECOSOC");
+  const cccRow = config.rows.findIndex(row => row[0] === "countryMatrix.CCC");
+  const existingMatrix = JSON.parse(config.rows[ecosocRow][1])
     .filter(country => country.country !== "North Korea");
   existingMatrix[0].slots[0].status = "RESERVED";
-  config.getRange(rowIndex + 1, 2).setValues([[JSON.stringify(existingMatrix)]]);
+  config.getRange(ecosocRow + 1, 2).setValues([[JSON.stringify(existingMatrix)]]);
+  config.getRange(cccRow + 1, 2).setValues([["[]"]]);
 
   harness.context.ensureSchema_();
-  const savedMatrix = JSON.parse(config.rows[rowIndex][1]);
-  const view = harness.post("registrations", { status: "ALL" }).data.countryMatrix
-    .find(committee => committee.committee === "ECOSOC");
-  assert.equal(savedMatrix.filter(country => country.country === "North Korea").length, 1);
-  assert.equal(savedMatrix[0].slots[0].status, "RESERVED");
-  assert.equal(view.countries.find(country => country.country === "North Korea").status, "AVAILABLE");
-  assert.equal(view.countries[0].status, "RESERVED");
+  const savedEcosoc = JSON.parse(config.rows[ecosocRow][1]);
+  const savedCcc = JSON.parse(config.rows[cccRow][1]);
+  const view = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
+  assert.deepEqual(
+    [savedEcosoc.length, JSON.parse(config.rows.find(row =>
+      row[0] === "countryMatrix.UNSC")[1]).length, savedCcc.length],
+    [26, 15, 20]
+  );
+  assert.equal(savedEcosoc.filter(country => country.country === "North Korea").length, 1);
+  assert.equal(savedEcosoc[0].slots[0].status, "RESERVED");
+  assert.equal(
+    view.find(committee => committee.committee === "ECOSOC")
+      .countries.find(country => country.country === "North Korea").status,
+    "AVAILABLE"
+  );
+  assert.equal(
+    view.find(committee => committee.committee === "ECOSOC").countries[0].status,
+    "RESERVED"
+  );
+  assert.equal(view.find(committee => committee.committee === "CCC").countries.length, 20);
 });
 
 test("country allocation preserves reserved states and rejects reserved countries", () => {

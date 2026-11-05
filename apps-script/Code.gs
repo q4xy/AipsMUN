@@ -1920,31 +1920,43 @@ function ensureSchema_() {
 function ensureDefaultCountriesInConfig_() {
   const configSheet = SpreadsheetApp.getActive().getSheetByName("Config");
   const configured = readConfig_();
-  const committee = "ECOSOC";
-  const key = "countryMatrix." + committee;
-  let countries;
-  try {
-    countries = JSON.parse(configured[key] || "[]");
-  } catch (error) {
-    throw new Error("Country matrix configuration is invalid for " + committee + ".");
-  }
-  if (!Array.isArray(countries)) {
-    throw new Error("Country matrix configuration is invalid for " + committee + ".");
-  }
-  if (countries.some(function (country) {
-    return country && country.country === "North Korea";
-  })) return;
-
-  const northKorea = defaultCountryMatrix_()[committee].find(function (country) {
-    return country.country === "North Korea";
-  });
-  countries.push(northKorea);
+  const defaultMatrix = defaultCountryMatrix_();
   const rows = configSheet.getRange(2, 1, configSheet.getLastRow() - 1, 2).getValues();
-  const rowIndex = rows.findIndex(function (row) {
-    return String(row[0]) === key;
+
+  COUNTRY_MATRIX_COMMITTEES.forEach(function (committee) {
+    const key = "countryMatrix." + committee;
+    let countries;
+    try {
+      countries = JSON.parse(configured[key] || "[]");
+    } catch (error) {
+      throw new Error("Country matrix configuration is invalid for " + committee + ".");
+    }
+    if (!Array.isArray(countries)) {
+      throw new Error("Country matrix configuration is invalid for " + committee + ".");
+    }
+
+    const knownCountries = new Set(countries.map(function (country) {
+      return country && typeof country.country === "string"
+        ? country.country.trim().toLowerCase()
+        : "";
+    }));
+    let updated = false;
+    defaultMatrix[committee].forEach(function (defaultCountry) {
+      if (knownCountries.has(defaultCountry.country.toLowerCase())) return;
+      countries.push(defaultCountry);
+      knownCountries.add(defaultCountry.country.toLowerCase());
+      updated = true;
+    });
+    if (!updated) return;
+
+    const rowIndex = rows.findIndex(function (row) {
+      return String(row[0]) === key;
+    });
+    if (rowIndex < 0) {
+      throw new Error("Missing country matrix configuration for " + committee + ".");
+    }
+    configSheet.getRange(rowIndex + 2, 2).setValues([[JSON.stringify(countries)]]);
   });
-  if (rowIndex < 0) throw new Error("Missing country matrix configuration for " + committee + ".");
-  configSheet.getRange(rowIndex + 2, 2).setValues([[JSON.stringify(countries)]]);
 }
 
 function readConfig_() {

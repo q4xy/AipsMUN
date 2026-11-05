@@ -89,9 +89,8 @@ included in this repository.
    and `countryMatrix.CCC` as JSON country/slot lists. `installRegistrationSync`
    initializes these values from the supplied workbook structure only when the
    keys are absent; it preserves later status or country edits. Schema
-   initialization also adds North Korea to an existing ECOSOC matrix if absent,
-   with one `Delegate` slot and `AVAILABLE` status, without changing other
-   configured countries or statuses.
+   initialization also restores any missing workbook countries in all three
+   matrices, without changing existing configured countries or slot statuses.
    ECOSOC and CCC use one `Delegate` slot per country. UNSC uses separate
    `Delegate A` and `Delegate B` slots. Use `AVAILABLE`, `ALLOTTED`, or
    `RESERVED` for each slot status. Successful approvals are reflected as
