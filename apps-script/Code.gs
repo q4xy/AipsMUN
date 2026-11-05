@@ -16,7 +16,8 @@ const REGISTRATION_HEADERS = [
   "notificationAt",
   "notificationError",
   "allocatedCountry",
-  "allocationSlot"
+  "allocationSlot",
+  "allocationCommittee"
 ];
 
 const AUDIT_HEADERS = [
@@ -773,6 +774,7 @@ function decideRegistration_(request) {
   }
   let finalCountry = "";
   let finalSlot = "";
+  let finalAllocationCommittee = "";
   if (targetStatus === "APPROVED") {
     const selectedCommittee = normalizeCommittee_(requestedCommittee);
     if (!selectedCommittee ||
@@ -783,19 +785,27 @@ function decideRegistration_(request) {
     if (usesCountryAllocation) {
       finalCountry = String(request.country || "").trim();
       finalSlot = String(request.allocationSlot || "").trim();
+      finalAllocationCommittee = normalizeCommittee_(
+        request.allocationCommittee || selectedCommittee
+      );
       if (!finalCountry || !finalSlot) {
         throw backendError_(400, "Select an available country and allocation slot.");
       }
+      if (!COUNTRY_MATRIX_COMMITTEES.includes(finalAllocationCommittee)) {
+        throw backendError_(400, "Select a valid country allocation committee.");
+      }
     } else if (!["IPJ", "IPP"].includes(selectedCommittee)) {
       throw backendError_(409, "Country allocation is not configured for this committee.");
-    } else if (request.country || request.allocationSlot) {
+    } else if (request.country || request.allocationSlot || request.allocationCommittee) {
       throw backendError_(400, "IPJ and IPP approvals do not use country allocation.");
     }
     if (registration.status === "APPROVED") {
       if (registration.committee !== selectedCommittee ||
           (usesCountryAllocation &&
             (registration.allocatedCountry !== finalCountry ||
-             registration.allocationSlot !== finalSlot))) {
+             registration.allocationSlot !== finalSlot ||
+             (registration.allocationCommittee || registration.committee) !==
+               finalAllocationCommittee))) {
         throw backendError_(409, "This registration is already approved with a different allocation.");
       }
       if (notificationMethod === "MANUAL" &&
@@ -814,11 +824,12 @@ function decideRegistration_(request) {
       };
     }
     if (usesCountryAllocation) {
-      validateCountryAllocation_(selectedCommittee, finalCountry, finalSlot, rows);
+      validateCountryAllocation_(finalAllocationCommittee, finalCountry, finalSlot, rows);
     }
     registration.committee = selectedCommittee;
     registration.allocatedCountry = finalCountry;
     registration.allocationSlot = finalSlot;
+    registration.allocationCommittee = finalAllocationCommittee;
   } else if (!Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, registration.committee)) {
     throw backendError_(409, "This registration has no recognized committee assignment.");
   }
@@ -866,7 +877,11 @@ function decideRegistration_(request) {
     ...(targetStatus === "APPROVED" ? {
       committee: registration.committee,
       ...(COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)
-        ? { country: finalCountry, allocationSlot: finalSlot }
+        ? {
+          country: finalCountry,
+          allocationSlot: finalSlot,
+          allocationCommittee: finalAllocationCommittee
+        }
         : {})
     } : {})
   });
@@ -879,6 +894,7 @@ function decideRegistration_(request) {
     values[3] = registration.committee;
     values[16] = registration.allocatedCountry;
     values[17] = registration.allocationSlot;
+    values[18] = registration.allocationCommittee;
   }
   if (targetStatus === "APPROVED") {
     values[6] = now;
@@ -929,7 +945,8 @@ function decideRegistration_(request) {
       (targetStatus === "APPROVED"
         ? (COUNTRY_MATRIX_COMMITTEES.includes(registration.committee)
           ? " with final allocation " + registration.committee + " / " +
-            registration.allocatedCountry + " / " + registration.allocationSlot
+            registration.allocatedCountry + " / " + registration.allocationSlot +
+            " from " + registration.allocationCommittee
           : " with final committee " + registration.committee)
         : "") +
       "."
@@ -1123,8 +1140,11 @@ function buildDecisionEmailHtml_(registration, status) {
     : "Thank you for the time and effort you put into your application.";
   const allocationRows = registration.allocatedCountry
     ? emailDetailRow_("Allocated Country", escapeEmailHtml_(registration.allocatedCountry)) +
-      (registration.committee === "UNSC" && registration.allocationSlot
-        ? emailDetailRow_("UNSC Role", escapeEmailHtml_(registration.allocationSlot))
+      (registration.allocationSlot
+        ? emailDetailRow_(
+          registration.allocationCommittee === "UNSC" ? "UNSC Role" : "Delegate Slot",
+          escapeEmailHtml_(registration.allocationSlot)
+        )
         : "")
     : "";
   return [
@@ -1172,8 +1192,9 @@ function decisionEmailSubject_(status) {
 
 function buildAllocationConfirmationText_(registration) {
   const committee = COMMITTEE_NAMES[registration.committee] || registration.committee;
-  const slotLine = registration.committee === "UNSC"
-    ? "UNSC Role: " + registration.allocationSlot
+  const slotLine = registration.allocationSlot
+    ? (registration.allocationCommittee === "UNSC" ? "UNSC Role: " : "DELEGATE SLOT: ") +
+      registration.allocationSlot
     : "";
   return [
     "AIPS MUN 2026 | Participation Confirmed",
@@ -1404,7 +1425,7 @@ function getCountryMatrix_(knownRegistrations) {
         const allocation = registrations.find(function (registration) {
           return !registration.deletedAt &&
             registration.status === "APPROVED" &&
-            registration.committee === committee &&
+            (registration.allocationCommittee || registration.committee) === committee &&
             registration.allocatedCountry === configuredCountry.country.trim() &&
             registration.allocationSlot === configuredSlot.slot;
         });
@@ -1766,7 +1787,8 @@ function readRegistrationRows_(sheet) {
       notificationAt: timestampString_(row[14]),
       notificationError: String(row[15] || ""),
       allocatedCountry: String(row[16] || ""),
-      allocationSlot: String(row[17] || "")
+      allocationSlot: String(row[17] || ""),
+      allocationCommittee: String(row[18] || (row[16] ? committee : ""))
     };
   });
 }
@@ -1821,15 +1843,20 @@ function ensureSchema_() {
     }
     const allocationStart = notificationStart + notificationHeaders.length;
     const allocationHeaders = REGISTRATION_HEADERS.slice(allocationStart);
-    const allocationHeadersBlank = allocationHeaders.every(function (_header, index) {
-      return currentHeaders[allocationStart + index] === "";
-    });
-    if (allocationHeadersBlank) {
-      registrations.getRange(
-        1, allocationStart + 1, 1, allocationHeaders.length
-      ).setValues([allocationHeaders]);
-    } else if (allocationHeaders.some(function (header, index) {
+    if (allocationHeaders.slice(0, 2).some(function (header, index) {
       return currentHeaders[allocationStart + index] !== header;
+    })) {
+      throw new Error("The Registrations sheet allocation columns do not match the required schema.");
+    }
+    const additionalAllocationHeaders = allocationHeaders.slice(2);
+    if (additionalAllocationHeaders.every(function (_header, index) {
+      return currentHeaders[allocationStart + 2 + index] === "";
+    })) {
+      registrations.getRange(
+        1, allocationStart + 3, 1, additionalAllocationHeaders.length
+      ).setValues([additionalAllocationHeaders]);
+    } else if (additionalAllocationHeaders.some(function (header, index) {
+      return currentHeaders[allocationStart + 2 + index] !== header;
     })) {
       throw new Error("The Registrations sheet allocation columns do not match the required schema.");
     }

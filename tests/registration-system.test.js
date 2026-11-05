@@ -698,6 +698,66 @@ test("UNSC country can be allotted once to Delegate A and once to Delegate B, bu
   assert.deepEqual(country.slots.map(slot => slot.status), ["ALLOTTED", "ALLOTTED"]);
 });
 
+test("a country from another committee matrix is assigned, tracked, and emailed accurately", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+
+  const result = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    committee: "CCC",
+    country: "India",
+    allocationSlot: "Delegate",
+    allocationCommittee: "ECOSOC",
+    actor: "Admin"
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.data.registration.committee, "CCC");
+  assert.equal(result.data.registration.allocatedCountry, "India");
+  assert.equal(result.data.registration.allocationSlot, "Delegate");
+  assert.equal(result.data.registration.allocationCommittee, "ECOSOC");
+  assert.match(harness.sentEmails[0][2], /COMMITTEE: Continuous Crisis Committee/);
+  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: India/);
+  assert.match(harness.sentEmails[0][2], /DELEGATE SLOT: Delegate/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Continuous Crisis Committee/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /India/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Delegate Slot/);
+
+  const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
+  assert.equal(
+    matrix.find(item => item.committee === "ECOSOC")
+      .countries.find(country => country.country === "India").slots[0].status,
+    "ALLOTTED"
+  );
+  assert.equal(
+    matrix.find(item => item.committee === "CCC")
+      .countries.find(country => country.country === "India").slots[0].status,
+    "AVAILABLE"
+  );
+
+  const manualHarness = createHarness();
+  manualHarness.submitRow(2);
+  const manualRegistration = manualHarness.registrations()[0];
+  const manualResult = manualHarness.post("decide", {
+    id: manualRegistration.id,
+    status: "APPROVED",
+    committee: "CCC",
+    country: "Nigeria",
+    allocationSlot: "Delegate",
+    allocationCommittee: "ECOSOC",
+    notificationMethod: "MANUAL",
+    actor: "Admin"
+  });
+  assert.equal(manualResult.ok, true);
+  assert.equal(manualResult.data.registration.allocationCommittee, "ECOSOC");
+  assert.match(manualResult.data.manualEmail.body, /COMMITTEE: Continuous Crisis Committee/);
+  assert.match(manualResult.data.manualEmail.body, /ALLOCATED COUNTRY: Nigeria/);
+  assert.match(manualResult.data.manualEmail.htmlBody, /Nigeria/);
+  assert.equal(manualHarness.sentEmails.length, 0);
+});
+
 test("schema upgrade migrates legacy UNSC and IPJ defaults to the current capacities", () => {
   const harness = createHarness();
   const config = harness.sheets.get("Config");
@@ -734,6 +794,7 @@ test("legacy spreadsheet registration headers are upgraded without changing exis
   assert.equal(spreadsheet.rows[0][15], "notificationError");
   assert.equal(spreadsheet.rows[0][16], "allocatedCountry");
   assert.equal(spreadsheet.rows[0][17], "allocationSlot");
+  assert.equal(spreadsheet.rows[0][18], "allocationCommittee");
   assert.equal(harness.registrations()[0].id, "00000000-0000-4000-8000-000000000001");
   assert.equal(harness.registrations()[0].responses["Delegate name"], "Delegate One");
 });
@@ -784,6 +845,7 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.equal(harness.registrations()[0].committee, "UNSC");
   assert.equal(harness.registrations()[0].allocatedCountry, "United states of america");
   assert.equal(harness.registrations()[0].allocationSlot, "Delegate A");
+  assert.equal(harness.registrations()[0].allocationCommittee, "UNSC");
   assert.match(harness.sentEmails[0][3].htmlBody, /00000000-0000-4000-8000-000000000001/);
   assert.match(harness.sentEmails[0][3].htmlBody, /background-color:#080d18/);
   assert.match(harness.sentEmails[0][3].htmlBody, /COMMITTEE ASSIGNMENT/);
@@ -1678,11 +1740,15 @@ test("approval popup offers every configured committee and marks submitted prefe
   assert.match(script, /if \(!selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && \(!selectedCountry \|\| !selectedSlot\)\)\) return/);
   assert.match(script, /!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === committee\)/);
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
-  assert.match(script, /committeeData\.countries\.forEach\(country =>/);
+  assert.match(script, /allocationCountryEntries = currentCountryMatrix\.flatMap\(committeeData =>/);
+  assert.match(script, /allocationCountryEntries\.forEach\(\(\{ committeeData, country \}, index\) =>/);
+  assert.match(script, /committeeData\.committee\} · \$\{countryStatus/);
   assert.match(script, /const allottedSlots = country\.slots\.filter\(slot => slot\.status === "ALLOTTED"\)/);
-  assert.match(script, /option\.className = "approval-country-allocated"/);
-  assert.match(script, /option\.style\.color = "#ffb454"/);
-  assert.match(script, /option\.style\.backgroundColor = "#382817"/);
+  assert.match(script, /option\.className = "approval-country-status-allocated"/);
+  assert.match(script, /option\.style\.color = "#ff9f0a"/);
+  assert.match(script, /option\.style\.backgroundColor = "#3b2a13"/);
+  assert.match(script, /option\.className = "approval-country-status-available"/);
+  assert.match(script, /option\.style\.color = "#30d158"/);
   assert.match(script, /option\.disabled = availableSlots\.length === 0/);
   assert.match(script, /countrySelect\.classList\.toggle\("has-allocated-country", allottedCount > 0\)/);
   assert.match(script, /countryAllocationStatus\.classList\.toggle\("is-allocated", allottedCount > 0\)/);
@@ -1698,10 +1764,12 @@ test("approval popup offers every configured committee and marks submitted prefe
   assert.ok(closeModal);
   assert.doesNotMatch(closeModal[1], /requestJson|decide\(/);
   assert.match(script, /body: JSON\.stringify\(\{[\s\S]*?committee: assignedCommittee/);
+  assert.match(script, /allocationCommittee\s*\n\s*\} : \{\}\)/);
+  assert.match(script, /result\.registration\.allocationCommittee !== allocationCommittee/);
   assert.match(script, /result\.registration\.committee !== assignedCommittee/);
   assert.match(
     fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8"),
-    /\.approval-country-allocation-status\.is-allocated,[\s\S]*?color:\s*#FFB454/
+    /\.approval-country-allocation-status\.is-allocated,[\s\S]*?color:\s*#FF9F0A/
   );
 });
 

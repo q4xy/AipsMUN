@@ -97,7 +97,11 @@ included in this repository.
    `RESERVED` for each slot status. Successful approvals are reflected as
    `ALLOTTED` from the saved registration record; Apps Script serializes
    allocation requests with the existing script lock and validates the current
-   Config matrix before saving.
+   Config matrix before saving. The approval dialog lists countries from all
+   three matrices regardless of final committee selection, labels each country
+   with its source matrix, and uses Apple-style green/orange status colors. The
+   selected country is reserved in its source matrix while the final committee
+   and exact country are included in automated and manual decision emails.
 10. For decision emails, sign in to Apps Script as the account that is already
    authorized to send Secretariat mail and run `authorizeEmailNotifications`
    once to grant Gmail sending permission. Apps Script uses that execution

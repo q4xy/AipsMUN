@@ -91,6 +91,9 @@ module.exports = async function registrationHandler(request, response) {
     : body.notificationMethod;
   const usesCountryAllocation =
     !COMMITTEES_WITHOUT_COUNTRY_ALLOCATION.has(committee.toUpperCase());
+  const allocationCommittee = typeof body.allocationCommittee === "string"
+    ? body.allocationCommittee.trim().toUpperCase()
+    : committee.toUpperCase();
   if (["APPROVED", "REJECTED"].includes(body.status) &&
       !["AUTOMATED", "MANUAL"].includes(notificationMethod)) {
     response.statusCode = 400;
@@ -105,6 +108,11 @@ module.exports = async function registrationHandler(request, response) {
        typeof body.allocationSlot !== "string" || !body.allocationSlot.trim())) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Select an available country and allocation slot." }));
+  }
+  if (body.status === "APPROVED" && usesCountryAllocation &&
+      !["ECOSOC", "UNSC", "CCC"].includes(allocationCommittee)) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Select a valid country allocation committee." }));
   }
   if (body.status === "APPROVED" && !usesCountryAllocation &&
       (body.country !== undefined || body.allocationSlot !== undefined)) {
@@ -122,7 +130,8 @@ module.exports = async function registrationHandler(request, response) {
         : {}),
       ...(body.status === "APPROVED" && usesCountryAllocation ? {
         country: body.country.trim(),
-        allocationSlot: body.allocationSlot.trim()
+        allocationSlot: body.allocationSlot.trim(),
+        allocationCommittee
       } : {}),
       actor: session.username
     });
