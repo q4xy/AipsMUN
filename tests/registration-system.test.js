@@ -1051,8 +1051,8 @@ test("second submitted preference can be selected, saved, emailed, and listed on
   assert.equal(harness.registrations()[1].status, "PENDING");
 });
 
-test("approval rejects missing or unsubmitted committee preferences without changing the registration", () => {
-  for (const committee of [undefined, "CCC"]) {
+test("approval rejects missing or unknown committee assignments without changing the registration", () => {
+  for (const committee of [undefined, "NOT-A-COMMITTEE"]) {
     const harness = createHarness();
     harness.submitRow(2);
     const registration = harness.registrations()[0];
@@ -1065,11 +1065,45 @@ test("approval rejects missing or unsubmitted committee preferences without chan
 
     assert.equal(result.ok, false);
     assert.equal(result.code, 400);
-    assert.match(result.error, /submitted committee preferences/i);
+    assert.match(result.error, /valid committee assignment/i);
     assert.equal(harness.registrations()[0].status, "PENDING");
     assert.equal(harness.registrations()[0].committee, "UNSC");
     assert.equal(harness.sentEmails.length, 0);
   }
+});
+
+test("approval can assign committees outside the submitted preferences and includes them in both email methods", () => {
+  const automatedHarness = createHarness();
+  automatedHarness.submitRow(2);
+  const automatedRegistration = automatedHarness.registrations()[0];
+  const automated = automatedHarness.post("decide", {
+    id: automatedRegistration.id,
+    status: "APPROVED",
+    committee: "IPJ",
+    actor: "Admin"
+  });
+
+  assert.equal(automated.ok, true);
+  assert.equal(automated.data.registration.committee, "IPJ");
+  assert.match(automatedHarness.sentEmails[0][2], /Investigative Print Journalism/);
+  assert.match(automatedHarness.sentEmails[0][3].htmlBody, /Investigative Print Journalism/);
+
+  const manualHarness = createHarness();
+  manualHarness.submitRow(2);
+  const manualRegistration = manualHarness.registrations()[0];
+  const manual = manualHarness.post("decide", {
+    id: manualRegistration.id,
+    status: "APPROVED",
+    committee: "IPP",
+    notificationMethod: "MANUAL",
+    actor: "Admin"
+  });
+
+  assert.equal(manual.ok, true);
+  assert.equal(manual.data.registration.committee, "IPP");
+  assert.match(manual.data.manualEmail.body, /Committee: International Press Photography/);
+  assert.match(manual.data.manualEmail.htmlBody, /International Press Photography/);
+  assert.equal(manualHarness.sentEmails.length, 0);
 });
 
 test("rejection notification sends one respectful email and repeated rejection does not resend", () => {
@@ -1622,7 +1656,7 @@ test("response values remain complete text and are safely rendered as text", () 
   assert.match(script, /description = makeElement\("dd", responseValueForDisplay\(value\)\)/);
 });
 
-test("approval popup presents the delegate's two actual preferences and requires one selection", () => {
+test("approval popup offers every configured committee and marks submitted preferences", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
   assert.match(script, /approve\.addEventListener\("click", \(\) => openApprovalDialog\(registration\)\)/);
@@ -1630,14 +1664,17 @@ test("approval popup presents the delegate's two actual preferences and requires
   assert.match(script, /getCommitteePreferences\(registration\.responses\)/);
   assert.match(script, /label: "1st Preference"/);
   assert.match(script, /label: "2nd Preference"/);
-  assert.match(script, /makeElement\("strong", preference\.display\)/);
-  assert.match(script, /radio\.type = "radio"/);
+  assert.match(script, /const COMMITTEES = new Set\(\["UNSC", "ECOSOC", "CCC", "IPJ", "IPP"\]\)/);
+  assert.match(script, /COMMITTEE_DISPLAY_NAMES/);
+  assert.match(script, /committeeSelect\.append\(option\)/);
+  assert.match(script, /preferenceLabel \? `\$\{label\} — \$\{preferenceLabel\}` : `\$\{label\} — Other committee`/);
+  assert.match(script, /committeeSelect\.addEventListener\("change"/);
   assert.match(script, /modalConfirmBtn\.disabled = true/);
   assert.match(script, /const needsAllocation = committee =>\s*!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\)/);
   assert.match(script, /allocationControls\.hidden = !requiresAllocation/);
   assert.match(script, /modalConfirmBtn\.disabled = !selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && !\(selectedCountry && selectedSlot\)\)/);
   assert.match(script, /if \(!selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && \(!selectedCountry \|\| !selectedSlot\)\)\) return/);
-  assert.match(script, /needsAllocation\(radio\.value\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === radio\.value\)/);
+  assert.match(script, /!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === committee\)/);
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
   assert.match(script, /fillSlotOptions\(country\)/);
   assert.match(script, /Choose Email Notification Method/);

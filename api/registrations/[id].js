@@ -98,7 +98,7 @@ module.exports = async function registrationHandler(request, response) {
   }
   if (body.status === "APPROVED" && !committee) {
     response.statusCode = 400;
-    return response.end(JSON.stringify({ error: "Select one of the delegate's committee preferences." }));
+    return response.end(JSON.stringify({ error: "Select a committee assignment." }));
   }
   if (body.status === "APPROVED" && usesCountryAllocation &&
       (typeof body.country !== "string" || !body.country.trim() ||

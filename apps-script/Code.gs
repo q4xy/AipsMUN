@@ -775,11 +775,9 @@ function decideRegistration_(request) {
   let finalSlot = "";
   if (targetStatus === "APPROVED") {
     const selectedCommittee = normalizeCommittee_(requestedCommittee);
-    const preferences = committeePreferencesFromResponse_(registration.responses);
     if (!selectedCommittee ||
-        !Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, selectedCommittee) ||
-        ![preferences.first, preferences.second].includes(selectedCommittee)) {
-      throw backendError_(400, "Select one of this delegate's submitted committee preferences.");
+        !Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, selectedCommittee)) {
+      throw backendError_(400, "Select a valid committee assignment.");
     }
     const usesCountryAllocation = COUNTRY_MATRIX_COMMITTEES.includes(selectedCommittee);
     if (usesCountryAllocation) {

@@ -51,9 +51,13 @@ included in this repository.
    Unrecognized/ambiguous values are retained as `UNASSIGNED` and cannot be
    approved until the form answer or mapping is corrected.
    The existing response must also retain distinguishable first and second
-   committee-preference fields. The dashboard presents those submitted values
-   for approval; Apps Script validates the selected preference and stores its
+   committee-preference fields. The approval dashboard lists every configured
+   committee, marks the submitted preferences, and allows any configured
+   committee to be assigned. Apps Script validates the selected committee,
+   capacity, and (where applicable) country allocation, then stores the
    normalized committee code in the existing `committee` registration field.
+   The selected committee is included in automated notifications and manual
+   Gmail drafts.
    The approval dialog and **View Response** retain the other submitted
    portfolio answers; the queue shows a compact first-preference preview.
    The delegate identity uses the response column headed `School Name`
@@ -208,9 +212,11 @@ for every committee. Existing form responses remain pending after import.
 Approval/rejection and status corrections are per-record operations; each
 operation is serialized, capacity-checked, and appended to that record’s audit
 trail before the update is returned. After an APPROVED or REJECTED change, the
-Apps Script sends a branded HTML notification and stores its result in the
-registration row. Approval is accepted only when the committee preference,
-country, and allocation slot are valid and available in the Config matrix.
+Apps Script sends a branded HTML notification (or creates a manual Gmail draft)
+and stores its result in the registration row. Approval is accepted only when
+the selected committee is configured and has capacity; committees using
+country allocation also require an available country and allocation slot from
+the Config matrix.
 
 Before announcing registration as connected, verify a real form submission
 appears once as `PENDING`, the public endpoint contains only the five aggregate
