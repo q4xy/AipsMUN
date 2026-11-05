@@ -775,6 +775,7 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.match(harness.sentEmails[0][3].htmlBody, /United Nations Security Council/);
   assert.match(harness.sentEmails[0][3].htmlBody, /United states of america/);
   assert.match(harness.sentEmails[0][3].htmlBody, /Delegate A/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Allocated Country/);
   assert.match(harness.sentEmails[0][2], /Saravanan\nChief Communication Officer & Web OPS\nAIPS MUN 2026 Secretariat\nsaravanan\.1968@zionschool\.ac\.in$/);
   assert.match(harness.sentEmails[0][3].htmlBody, /Saravanan[\s\S]*Chief Communication Officer &amp; Web OPS[\s\S]*AIPS MUN 2026 Secretariat[\s\S]*<a href="mailto:saravanan\.1968@zionschool\.ac\.in"[^>]*>saravanan\.1968@zionschool\.ac\.in<\/a>/);
   assert.doesNotMatch(harness.sentEmails[0][2], /Phone:|98408 57390/);
@@ -833,6 +834,7 @@ test("manual approval saves the allocation, returns a populated email, and never
   assert.doesNotMatch(result.data.manualEmail.body, /\[(?:Delegate|Country|Committee)/i);
   assert.match(result.data.manualEmail.htmlBody, /background-color:#080d18/);
   assert.match(result.data.manualEmail.htmlBody, /ALLOCATED COUNTRY/i);
+  assert.match(result.data.manualEmail.htmlBody, /United states of america/);
   assert.match(result.data.manualEmail.draftUrl, /#drafts\/draft-1$/);
   assert.equal(repeated.data.unchanged, true);
   assert.equal(repeated.data.manualEmail, undefined);
@@ -1676,6 +1678,14 @@ test("approval popup offers every configured committee and marks submitted prefe
   assert.match(script, /if \(!selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && \(!selectedCountry \|\| !selectedSlot\)\)\) return/);
   assert.match(script, /!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === committee\)/);
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
+  assert.match(script, /committeeData\.countries\.forEach\(country =>/);
+  assert.match(script, /const allottedSlots = country\.slots\.filter\(slot => slot\.status === "ALLOTTED"\)/);
+  assert.match(script, /option\.className = "approval-country-allocated"/);
+  assert.match(script, /option\.style\.color = "#ffb454"/);
+  assert.match(script, /option\.style\.backgroundColor = "#382817"/);
+  assert.match(script, /option\.disabled = availableSlots\.length === 0/);
+  assert.match(script, /countrySelect\.classList\.toggle\("has-allocated-country", allottedCount > 0\)/);
+  assert.match(script, /countryAllocationStatus\.classList\.toggle\("is-allocated", allottedCount > 0\)/);
   assert.match(script, /fillSlotOptions\(country\)/);
   assert.match(script, /Choose Email Notification Method/);
   assert.match(script, /Manual Email \(Open Gmail\)/);
@@ -1689,6 +1699,10 @@ test("approval popup offers every configured committee and marks submitted prefe
   assert.doesNotMatch(closeModal[1], /requestJson|decide\(/);
   assert.match(script, /body: JSON\.stringify\(\{[\s\S]*?committee: assignedCommittee/);
   assert.match(script, /result\.registration\.committee !== assignedCommittee/);
+  assert.match(
+    fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8"),
+    /\.approval-country-allocation-status\.is-allocated,[\s\S]*?color:\s*#FFB454/
+  );
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {
