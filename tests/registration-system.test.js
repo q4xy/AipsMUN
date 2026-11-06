@@ -725,6 +725,40 @@ test("country allocation preserves reserved states and rejects reserved countrie
   assert.equal(harness.registrations()[0].status, "PENDING");
 });
 
+test("country allocation releases stale ALLOTTED matrix slots when approval is reset to pending", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const registration = harness.registrations()[0];
+  const approval = harness.post("decide", {
+    id: registration.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "France",
+    allocationSlot: "Delegate A",
+    actor: "Admin"
+  });
+  assert.equal(approval.ok, true);
+
+  const config = harness.sheets.get("Config");
+  const keyRow = config.rows.findIndex(row => row[0] === "countryMatrix.UNSC");
+  const matrix = JSON.parse(config.rows[keyRow][1]);
+  const france = matrix.find(country => country.country === "France");
+  france.slots[0].status = "ALLOTTED";
+  config.getRange(keyRow + 1, 2).setValues([[JSON.stringify(matrix)]]);
+
+  const reset = harness.post("decide", {
+    id: registration.id,
+    status: "PENDING",
+    actor: "Admin"
+  });
+  assert.equal(reset.ok, true);
+  const country = harness.post("registrations", { status: "PENDING" }).data.countryMatrix
+    .find(item => item.committee === "UNSC").countries.find(item => item.country === "France");
+  assert.equal(country.slots[0].status, "AVAILABLE");
+  assert.equal(country.slots[0].delegateName, "");
+  assert.equal(country.slots[1].status, "AVAILABLE");
+});
+
 test("UNSC country can be allotted once to Delegate A and once to Delegate B, but not twice to one slot", () => {
   const harness = createHarness();
   [2, 3, 4].forEach(harness.submitRow);
@@ -1892,11 +1926,20 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /function openManualConfirmationDialog\(\)/);
   assert.match(script, /nameInput\.required = true/);
   assert.match(script, /emailInput\.required = true/);
+  assert.match(script, /emailInput\.type = "text"/);
+  assert.match(script, /function isValidManualEmail\(value\)/);
   assert.match(script, /committeeSelect\.required = true/);
   assert.match(script, /countrySelect\.required = true/);
   assert.match(script, /currentCountryMatrix\.flatMap\(item =>\s*item\.countries\.map\(country => country\.country\)/);
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
+});
+
+test("country allocation table omits the Committee column", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  assert.match(script, /\["Country", "Status", "Delegate slots"\]/);
+  assert.doesNotMatch(script, /\["Committee", "Country", "Status", "Delegate slots"\]/);
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {

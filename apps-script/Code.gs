@@ -1543,7 +1543,7 @@ function getCountryMatrix_(knownRegistrations) {
         }
         return {
           slot: configuredSlot.slot,
-          status: configuredSlot.status,
+          status: configuredSlot.status === "RESERVED" ? "RESERVED" : "AVAILABLE",
           registrationId: "",
           delegateName: ""
         };
