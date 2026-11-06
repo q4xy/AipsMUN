@@ -59,6 +59,19 @@ module.exports = async function manualConfirmation(request, response) {
     }
   }
 
+  if (body.action === "clear-slots") {
+    try {
+      const result = await callRegistrationBackend("clearCountrySlots", {
+        actor: session.username
+      });
+      response.statusCode = 200;
+      return response.end(JSON.stringify(result));
+    } catch (error) {
+      response.statusCode = error.statusCode || 502;
+      return response.end(JSON.stringify({ error: error.message }));
+    }
+  }
+
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const committee = typeof body.committee === "string"

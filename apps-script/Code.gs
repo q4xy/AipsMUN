@@ -707,6 +707,8 @@ function dispatchRequest_(request) {
       return backfillManualConfirmations_(request);
     case "syncWorkbookGreenApprovals":
       return syncWorkbookGreenApprovals_(request);
+    case "clearCountrySlots":
+      return clearCountrySlots_(request);
     case "retryNotification":
       return retryDecisionNotification_(request);
     case "removeRegistration":
@@ -1048,6 +1050,8 @@ function syncWorkbookGreenApprovals_(request) {
     throw backendError_(400, "Invalid administrator identity.");
   }
   const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const now = new Date().toISOString();
+  const duplicatesArchived = archiveSameDayApprovedDuplicates_(sheet, actor, now);
   const registrations = readRegistrationRows_(sheet);
   const knownEmails = new Map();
   registrations.forEach(function (registration, index) {
@@ -1068,7 +1072,8 @@ function syncWorkbookGreenApprovals_(request) {
     unchanged: 0,
     skippedMissingEmail: 0,
     skippedUnavailable: 0,
-    skippedInvalid: 0
+    skippedInvalid: 0,
+    duplicatesArchived: duplicatesArchived
   };
   WORKBOOK_GREEN_EMAIL_APPROVALS.forEach(function (entry) {
     const committee = entry[0];
@@ -1087,8 +1092,10 @@ function syncWorkbookGreenApprovals_(request) {
     }
     datasetEmails.add(email);
     const matches = knownEmails.get(email) || [];
-    if (matches.some(function (match) { return Boolean(match.registration.deletedAt); }) ||
-        matches.filter(function (match) { return !match.registration.deletedAt; }).length > 1) {
+    const activeMatches = matches.filter(function (match) {
+      return !match.registration.deletedAt;
+    });
+    if ((!activeMatches.length && matches.length) || activeMatches.length > 1) {
       summary.skippedInvalid += 1;
       return;
     }
@@ -1097,7 +1104,7 @@ function syncWorkbookGreenApprovals_(request) {
       name: name,
       email: email,
       requestedCountry: requestedCountry,
-      existing: matches.find(function (match) { return !match.registration.deletedAt; }) || null
+      existing: activeMatches[0] || null
     });
   });
 
@@ -1107,7 +1114,6 @@ function syncWorkbookGreenApprovals_(request) {
   const stagedRegistrations = registrations.filter(function (registration) {
     return !targetIds.has(registration.id);
   });
-  const now = new Date().toISOString();
   targets.forEach(function (target) {
     const preserveExistingOnSkip = function () {
       if (target.existing) stagedRegistrations.push(target.existing.registration);
@@ -1259,9 +1265,114 @@ function syncWorkbookGreenApprovals_(request) {
       " already current, " + summary.skippedMissingEmail +
       " skipped for missing email, " + summary.skippedUnavailable +
       " skipped for full capacity or unavailable country slot, and " +
-      summary.skippedInvalid + " skipped as invalid or ambiguous."
+      summary.skippedInvalid + " skipped as invalid or ambiguous; " +
+      summary.duplicatesArchived + " exact same-day duplicate approved records archived."
   });
   return summary;
+}
+
+function archiveSameDayApprovedDuplicates_(sheet, actor, now) {
+  const registrations = readRegistrationRows_(sheet);
+  const canonicalByIdentity = new Map();
+  let archived = 0;
+  registrations.forEach(function (registration, index) {
+    if (registration.deletedAt || registration.status !== "APPROVED") return;
+    const nameEntry = Object.entries(registration.responses || {}).find(function (entry) {
+      return /delegate name|student name|full name/i.test(entry[0]);
+    }) || Object.entries(registration.responses || {}).find(function (entry) {
+      return /\bname\b/i.test(entry[0]);
+    });
+    const name = nameEntry
+      ? String(nameEntry[1] || "").trim().replace(/\s+/g, " ").toLowerCase()
+      : "";
+    const email = registeredEmail_(registration).toLowerCase();
+    const submittedAt = String(registration.submittedAt || "");
+    const submittedDate = submittedAt.match(/^\d{4}-\d{2}-\d{2}/);
+    if (!name || !email || !submittedDate) return;
+    const identity = [
+      submittedDate[0],
+      registration.committee,
+      name,
+      email
+    ].join("|");
+    const canonical = canonicalByIdentity.get(identity);
+    if (!canonical) {
+      canonicalByIdentity.set(identity, registration);
+      return;
+    }
+
+    const rowIndex = index + 2;
+    const values = sheet.getRange(rowIndex, 1, 1, REGISTRATION_HEADERS.length)
+      .getValues()[0];
+    const auditTrail = (registration.auditTrail || []).slice();
+    auditTrail.push({
+      from: registration.status,
+      to: registration.status,
+      actor: actor,
+      at: now,
+      source: "Duplicate same-day approved registration",
+      duplicateOf: canonical.id
+    });
+    values[10] = JSON.stringify(auditTrail);
+    values[11] = now;
+    values[12] = actor;
+    sheet.getRange(rowIndex, 1, 1, REGISTRATION_HEADERS.length).setValues([values]);
+    archived += 1;
+  });
+  if (archived) {
+    recordAuditLogEntry_({
+      timestamp: now,
+      actor: actor,
+      action: "DUPLICATE_APPROVALS_ARCHIVED",
+      details: archived + " exact same-day duplicate approved registration(s) were archived from active views; their sheet rows and responses were retained."
+    });
+  }
+  return archived;
+}
+
+function clearCountrySlots_(request) {
+  const actor = String(request.actor || "").trim();
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const registrations = readRegistrationRows_(sheet);
+  const now = new Date().toISOString();
+  let cleared = 0;
+  registrations.forEach(function (registration, index) {
+    if (registration.deletedAt ||
+        (!registration.allocatedCountry && !registration.allocationSlot &&
+         !registration.allocationCommittee)) return;
+    const values = sheet.getRange(index + 2, 1, 1, REGISTRATION_HEADERS.length)
+      .getValues()[0];
+    const previousAllocation = [
+      registration.allocationCommittee || registration.committee,
+      registration.allocatedCountry,
+      registration.allocationSlot
+    ].filter(Boolean).join(" / ");
+    const auditTrail = (registration.auditTrail || []).slice();
+    auditTrail.push({
+      from: registration.status,
+      to: registration.status,
+      actor: actor,
+      at: now,
+      source: "Country slot reset",
+      previousAllocation: previousAllocation
+    });
+    values[10] = JSON.stringify(auditTrail);
+    values[16] = "";
+    values[17] = "";
+    values[18] = "";
+    sheet.getRange(index + 2, 1, 1, REGISTRATION_HEADERS.length).setValues([values]);
+    cleared += 1;
+  });
+  recordAuditLogEntry_({
+    timestamp: now,
+    actor: actor,
+    action: "COUNTRY_SLOTS_CLEARED",
+    details: cleared + " country slot allocation(s) cleared; registrations and approval statuses were preserved."
+  });
+  return { cleared: cleared };
 }
 
 function decideRegistration_(request) {

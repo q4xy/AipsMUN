@@ -86,7 +86,14 @@ included in this repository.
    delegates, updates matching registrations without replacing their IDs or
    other form responses, and does not resend emails. Country aliases are mapped
    to the configured committee matrix; the green row with no email is reported
-   as skipped.
+   as skipped. Sync archives exact same-day approved duplicates with the same
+   delegate name, email, and committee from active views while retaining their
+   spreadsheet rows, responses, and audit history.
+   **CLEAR COUNTRY SLOTS** clears allocation fields only. It retains all
+   registrations, form responses, approval statuses, and audit history. Use the
+   workbook sync afterward to restore its final country assignments. Exact
+   same-day approved duplicates with the same delegate name, email, and
+   committee are hidden from the Approved list; their stored records are kept.
 9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only

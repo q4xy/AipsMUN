@@ -573,6 +573,19 @@ test("manual confirmation API authenticates, validates, and submits the manual e
       actor: "Secretariat Administrator",
       token: "test-only-backend-token"
     });
+
+    const clearSlots = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers,
+      body: { action: "clear-slots" }
+    }, clearSlots);
+    assert.equal(clearSlots.statusCode, 200);
+    assert.deepEqual(backendCalls.at(-1), {
+      action: "clearCountrySlots",
+      actor: "Secretariat Administrator",
+      token: "test-only-backend-token"
+    });
   } finally {
     global.fetch = originalFetch;
   }
