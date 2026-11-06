@@ -566,7 +566,7 @@ test("country matrix matches workbook countries and supports multiple delegates 
   const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
   assert.deepEqual(matrix.map(item => [item.committee, item.countries.length]), [
     ["ECOSOC", 26],
-    ["UNSC", 16],
+    ["UNSC", 17],
     ["CCC", 20]
   ]);
   assert.deepEqual(
@@ -584,7 +584,7 @@ test("country matrix matches workbook countries and supports multiple delegates 
     [
       "United states of america", "United kingdom", "France", "Russian Federation",
       "China", "Iran", "Saudi Arabia", "Pakistan", "India", "Bahrain", "Egypt",
-      "Turkiye", "Japan", "Germany", "United arab emirates", "Israel"
+      "Turkiye", "Japan", "Germany", "United arab emirates", "Israel", "Qatar"
     ]
   );
   assert.deepEqual(
@@ -637,7 +637,7 @@ test("existing country matrices gain a second delegate slot without overwriting 
   assert.deepEqual(
     [savedEcosoc.length, JSON.parse(config.rows.find(row =>
       row[0] === "countryMatrix.UNSC")[1]).length, savedCcc.length],
-    [26, 16, 20]
+    [26, 17, 20]
   );
   assert.equal(savedEcosoc.filter(country => country.country === "North Korea").length, 1);
   assert.equal(savedEcosoc[0].slots[0].status, "RESERVED");
