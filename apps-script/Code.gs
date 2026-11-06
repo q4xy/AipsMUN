@@ -1550,10 +1550,10 @@ function getCountryMatrix_(knownRegistrations) {
       });
       return {
         country: configuredCountry.country.trim(),
-        status: slots.some(function (slot) { return slot.status === "AVAILABLE"; })
-          ? "AVAILABLE"
-          : slots.some(function (slot) { return slot.status === "ALLOTTED"; })
-            ? "ALLOTTED" : "RESERVED",
+        status: slots.some(function (slot) { return slot.status === "ALLOTTED"; })
+          ? "ALLOTTED"
+          : slots.some(function (slot) { return slot.status === "AVAILABLE"; })
+            ? "AVAILABLE" : "RESERVED",
         slots: slots
       };
     });

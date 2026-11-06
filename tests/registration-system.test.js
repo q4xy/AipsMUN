@@ -680,6 +680,7 @@ test("the same ECOSOC or CCC country can be assigned to two delegates", () => {
       assert.equal(result.ok, true);
     }
 
+    assert.equal(harness.sentEmails.length, 2);
     const repeatedSlot = harness.post("decide", {
       id: third.id,
       status: "APPROVED",
@@ -694,6 +695,8 @@ test("the same ECOSOC or CCC country can be assigned to two delegates", () => {
     const country = harness.post("registrations", { status: "ALL" }).data.countryMatrix
       .find(item => item.committee === committee).countries.find(item => item.country === "India");
     assert.deepEqual(country.slots.map(slot => slot.status), ["ALLOTTED", "ALLOTTED"]);
+    assert.deepEqual(country.slots.map(slot => slot.delegateName), ["Delegate One", "Delegate Two"]);
+    assert.equal(country.status, "ALLOTTED");
   }
 });
 
