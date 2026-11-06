@@ -505,6 +505,48 @@ test("manual confirmation API authenticates, validates, and submits the manual e
       ]]
     );
     assert.equal(backendCalls[0].token, "test-only-backend-token");
+
+    for (const committee of ["IPJ", "IPP"]) {
+      const noCountry = createResponse();
+      await manualConfirmation({
+        method: "POST",
+        headers,
+        body: {
+          name: "Delegate",
+          email: "delegate@example.test",
+          committee,
+          country: ""
+        }
+      }, noCountry);
+      assert.equal(noCountry.statusCode, 200);
+      assert.equal(JSON.parse(noCountry.body).sent, true);
+    }
+
+    const countrylessAllocationCommittee = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers,
+      body: {
+        name: "Delegate",
+        email: "delegate@example.test",
+        committee: "UNSC",
+        country: ""
+      }
+    }, countrylessAllocationCommittee);
+    assert.equal(countrylessAllocationCommittee.statusCode, 400);
+
+    const countryForIpj = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers,
+      body: {
+        name: "Delegate",
+        email: "delegate@example.test",
+        committee: "IPJ",
+        country: "India"
+      }
+    }, countryForIpj);
+    assert.equal(countryForIpj.statusCode, 400);
   } finally {
     global.fetch = originalFetch;
   }

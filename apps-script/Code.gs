@@ -738,16 +738,21 @@ function sendManualConfirmation_(request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 254) {
     throw backendError_(400, "Enter a valid delegate email address.");
   }
-  if (!COUNTRY_MATRIX_COMMITTEES.includes(committee)) {
-    throw backendError_(400, "Select a committee with a country allocation list.");
+  const usesCountryAllocation = COUNTRY_MATRIX_COMMITTEES.includes(committee);
+  if (!usesCountryAllocation && !["IPJ", "IPP"].includes(committee)) {
+    throw backendError_(400, "Select a valid committee.");
   }
-  const countryExists = getCountryMatrix_().some(function (item) {
-    return item.countries.some(function (entry) {
-      return entry.country === country;
+  if (usesCountryAllocation) {
+    const countryExists = getCountryMatrix_().some(function (item) {
+      return item.countries.some(function (entry) {
+        return entry.country === country;
+      });
     });
-  });
-  if (!country || !countryExists) {
-    throw backendError_(400, "Select a country from the configured country lists.");
+    if (!country || !countryExists) {
+      throw backendError_(400, "Select a country from the configured country lists.");
+    }
+  } else if (country) {
+    throw backendError_(400, "IPJ and IPP confirmations do not use country allocations.");
   }
 
   const registration = {
@@ -755,7 +760,7 @@ function sendManualConfirmation_(request) {
     committee: committee,
     allocatedCountry: country,
     allocationSlot: "",
-    allocationCommittee: committee,
+    allocationCommittee: usesCountryAllocation ? committee : "",
     responses: { "Delegate name": name }
   };
   const timestamp = new Date().toISOString();
@@ -780,7 +785,8 @@ function sendManualConfirmation_(request) {
       actor: actor,
       action: "MANUAL_DELEGATE_CONFIRMATION_FAILED",
       details: "Manual slot confirmation for " + name + " (" + recipient +
-        ") in " + committee + " / " + country + " failed: " + deliveryError
+        ") in " + committee + (country ? " / " + country : "") +
+        " failed: " + deliveryError
     });
     throw backendError_(502, "The confirmation email could not be sent: " + deliveryError);
   }
@@ -789,7 +795,7 @@ function sendManualConfirmation_(request) {
     actor: actor,
     action: "MANUAL_DELEGATE_CONFIRMATION_SENT",
     details: "Manual slot confirmation sent to " + recipient + " for " +
-      name + " (" + committee + " / " + country +
+      name + " (" + committee + (country ? " / " + country : "") +
       "). Gmail accepted the send request; recipient delivery is not confirmed." +
       (executingAccount ? " Apps Script execution account: " + executingAccount : "")
   });
@@ -925,6 +931,10 @@ function decideRegistration_(request) {
     registration.allocationCommittee = finalAllocationCommittee;
   } else if (!Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, registration.committee)) {
     throw backendError_(409, "This registration has no recognized committee assignment.");
+  } else {
+    registration.allocatedCountry = "";
+    registration.allocationSlot = "";
+    registration.allocationCommittee = "";
   }
   if (registration.status === targetStatus) {
     if (notificationMethod === "MANUAL") {
@@ -988,6 +998,10 @@ function decideRegistration_(request) {
     values[16] = registration.allocatedCountry;
     values[17] = registration.allocationSlot;
     values[18] = registration.allocationCommittee;
+  } else {
+    values[16] = "";
+    values[17] = "";
+    values[18] = "";
   }
   if (targetStatus === "APPROVED") {
     values[6] = now;

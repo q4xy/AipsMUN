@@ -8,6 +8,7 @@ const {
 } = require("../lib/secretariat-security");
 
 const COUNTRY_ALLOCATION_COMMITTEES = new Set(["UNSC", "ECOSOC", "CCC"]);
+const COMMITTEES_WITHOUT_COUNTRY_ALLOCATION = new Set(["IPJ", "IPP"]);
 
 module.exports = async function manualConfirmation(request, response) {
   setPrivateHeaders(response);
@@ -46,9 +47,16 @@ module.exports = async function manualConfirmation(request, response) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Enter a valid delegate email address." }));
   }
-  if (!COUNTRY_ALLOCATION_COMMITTEES.has(committee) || !country || country.length > 120) {
+  const requiresCountry = COUNTRY_ALLOCATION_COMMITTEES.has(committee);
+  if ((!requiresCountry && !COMMITTEES_WITHOUT_COUNTRY_ALLOCATION.has(committee)) ||
+      (requiresCountry && (!country || country.length > 120)) ||
+      (!requiresCountry && country)) {
     response.statusCode = 400;
-    return response.end(JSON.stringify({ error: "Select a valid committee and country." }));
+    return response.end(JSON.stringify({
+      error: requiresCountry
+        ? "Select a valid committee and country."
+        : "Select a valid committee without a country allocation."
+    }));
   }
 
   try {

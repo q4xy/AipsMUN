@@ -762,6 +762,64 @@ test("country allocation releases stale ALLOTTED matrix slots when approval is r
   assert.equal(country.slots[1].status, "AVAILABLE");
 });
 
+test("reapproval with a new country replaces only that delegate's old allocation and emails the new one", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  harness.submitRow(3);
+  const [movingDelegate, existingDelegate] = harness.registrations();
+
+  for (const [registration, allocationSlot] of [
+    [movingDelegate, "Delegate A"],
+    [existingDelegate, "Delegate B"]
+  ]) {
+    const result = harness.post("decide", {
+      id: registration.id,
+      status: "APPROVED",
+      committee: "UNSC",
+      country: "India",
+      allocationSlot,
+      actor: "Admin"
+    });
+    assert.equal(result.ok, true);
+  }
+
+  const reset = harness.post("decide", {
+    id: movingDelegate.id,
+    status: "PENDING",
+    actor: "Admin"
+  });
+  assert.equal(reset.ok, true);
+  assert.equal(reset.data.registration.allocatedCountry, "");
+  assert.equal(reset.data.registration.allocationSlot, "");
+  assert.equal(reset.data.registration.allocationCommittee, "");
+
+  const reapproved = harness.post("decide", {
+    id: movingDelegate.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "France",
+    allocationSlot: "Delegate A",
+    actor: "Admin"
+  });
+  assert.equal(reapproved.ok, true);
+  assert.equal(reapproved.data.registration.allocatedCountry, "France");
+  assert.equal(reapproved.data.registration.allocationSlot, "Delegate A");
+  assert.equal(reapproved.data.registration.notificationStatus, "SENT");
+  assert.match(harness.sentEmails[2][2], /France/);
+  assert.match(harness.sentEmails[2][3].htmlBody, /France/);
+  assert.equal(harness.sentEmails[2][0], "one@example.test");
+
+  const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix
+    .find(item => item.committee === "UNSC").countries;
+  const india = matrix.find(country => country.country === "India");
+  const france = matrix.find(country => country.country === "France");
+  assert.equal(india.status, "ALLOTTED");
+  assert.deepEqual(india.slots.map(slot => slot.status), ["AVAILABLE", "ALLOTTED"]);
+  assert.equal(india.slots[1].delegateName, "Delegate Two");
+  assert.deepEqual(france.slots.map(slot => slot.status), ["ALLOTTED", "AVAILABLE"]);
+  assert.equal(france.slots[0].delegateName, "Delegate One");
+});
+
 test("UNSC country can be allotted once to Delegate A and once to Delegate B, but not twice to one slot", () => {
   const harness = createHarness();
   [2, 3, 4].forEach(harness.submitRow);
@@ -1007,6 +1065,43 @@ test("manual slot confirmation emails an unregistered delegate with the approval
   assert.equal(invalidCountry.ok, false);
   assert.equal(invalidCountry.code, 400);
   assert.equal(harness.sentEmails.length, 1);
+});
+
+test("manual confirmation supports IPJ and IPP without country allocation", () => {
+  const harness = createHarness();
+
+  for (const [index, committee] of ["IPJ", "IPP"].entries()) {
+    const result = harness.post("sendManualConfirmation", {
+      name: "Manual Delegate",
+      email: `manual${index}@example.test`,
+      committee,
+      country: "",
+      actor: "Secretariat Administrator"
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.data.committee, committee);
+    assert.equal(result.data.country, "");
+    assert.match(harness.sentEmails[index][2], /COMMITTEE ASSIGNMENT/);
+    assert.match(
+      harness.sentEmails[index][2],
+      new RegExp(committee === "IPJ"
+        ? "Investigative Print Journalism"
+        : "International Press Photography")
+    );
+    assert.doesNotMatch(harness.sentEmails[index][2], /ALLOCATED COUNTRY:/);
+  }
+
+  const countryForIpj = harness.post("sendManualConfirmation", {
+    name: "Manual Delegate",
+    email: "manual@example.test",
+    committee: "IPJ",
+    country: "India",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(countryForIpj.ok, false);
+  assert.equal(countryForIpj.code, 400);
+  assert.equal(harness.sentEmails.length, 2);
 });
 
 test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
@@ -1933,6 +2028,10 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /function isValidManualEmail\(value\)/);
   assert.match(script, /committeeSelect\.required = true/);
   assert.match(script, /countrySelect\.required = true/);
+  assert.match(script, /\["IPJ", "IPP"\]\.forEach\(committee =>/);
+  assert.match(script, /countrySelect\.required = requiresCountry/);
+  assert.match(script, /countrySelect\.disabled = true/);
+  assert.match(script, /country: requiresCountry \? countrySelect\.value : ""/);
   assert.match(script, /currentCountryMatrix\.flatMap\(item =>\s*item\.countries\.map\(country => country\.country\)/);
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
