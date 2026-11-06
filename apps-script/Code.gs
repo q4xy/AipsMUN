@@ -751,14 +751,32 @@ function decideRegistration_(request) {
     throw backendError_(400, "Select a valid email notification method.");
   }
   let manualEmail;
-  let manualRecipient = "";
+  const registeredEmail = registeredEmail_(registration);
+  const requestedRecipient = request.notificationRecipient === undefined
+    ? ""
+    : typeof request.notificationRecipient === "string"
+      ? request.notificationRecipient.trim()
+      : "";
+  if (request.notificationRecipient !== undefined &&
+      typeof request.notificationRecipient !== "string") {
+    throw backendError_(400, "Enter a valid email address for the approval notification.");
+  }
+  const approvalRecipient = targetStatus === "APPROVED"
+    ? request.notificationRecipient === undefined
+      ? registeredEmail
+      : requestedRecipient
+    : registeredEmail;
+  if (targetStatus === "APPROVED" && request.notificationRecipient !== undefined &&
+      (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(approvalRecipient) ||
+       approvalRecipient.length > 254)) {
+    throw backendError_(400, "Enter a valid email address for the approval notification.");
+  }
+  const manualRecipient = targetStatus === "APPROVED"
+    ? approvalRecipient
+    : registeredEmail;
   const manualNotificationNote = "HTML Gmail draft created; email delivery is unconfirmed.";
   if (["APPROVED", "REJECTED"].includes(targetStatus) &&
       notificationMethod === "MANUAL") {
-    const emailEntry = Object.entries(registration.responses || {}).find(function (entry) {
-      return /email/i.test(entry[0]);
-    });
-    manualRecipient = emailEntry ? String(emailEntry[1] || "").trim() : "";
     const nameEntry = Object.entries(registration.responses || {}).find(function (entry) {
       return /delegate name|student name|full name/i.test(entry[0]);
     }) || Object.entries(registration.responses || {}).find(function (entry) {
@@ -769,7 +787,7 @@ function decideRegistration_(request) {
       throw backendError_(400, "A delegate name is required for a manual decision email.");
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(manualRecipient) || manualRecipient.length > 254) {
-      throw backendError_(400, "A valid registered email address is required for a manual decision email.");
+      throw backendError_(400, "A valid email address is required for a manual decision email.");
     }
   }
   let finalCountry = "";
@@ -931,7 +949,14 @@ function decideRegistration_(request) {
       sheet, row, registration, targetStatus, manualEmail, manualNotificationNote
     );
   } else if (targetStatus === "APPROVED" || targetStatus === "REJECTED") {
-    sendDecisionNotification_(sheet, row, registration, targetStatus, now);
+    sendDecisionNotification_(
+      sheet,
+      row,
+      registration,
+      targetStatus,
+      now,
+      targetStatus === "APPROVED" ? approvalRecipient : ""
+    );
   }
   recordAuditLogEntry_({
     timestamp: now,
@@ -1009,11 +1034,8 @@ function validateCountryAllocation_(committee, countryName, slotName, registrati
   }
 }
 
-function sendDecisionNotification_(sheet, row, registration, status, timestamp) {
-  const emailEntry = Object.entries(registration.responses || {}).find(function (entry) {
-    return /email/i.test(entry[0]);
-  });
-  const recipient = emailEntry ? String(emailEntry[1] || "").trim() : "";
+function sendDecisionNotification_(sheet, row, registration, status, timestamp, recipientOverride) {
+  const recipient = recipientOverride || registeredEmail_(registration);
   const emailError = !recipient
     ? "No email address was provided in the registration response."
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 254
@@ -1071,6 +1093,13 @@ function persistNotification_(sheet, row, registration) {
   values[14] = registration.notificationAt;
   values[15] = registration.notificationError;
   sheet.getRange(row, 1, 1, REGISTRATION_HEADERS.length).setValues([values]);
+}
+
+function registeredEmail_(registration) {
+  const emailEntry = Object.entries(registration.responses || {}).find(function (entry) {
+    return /email/i.test(entry[0]);
+  });
+  return emailEntry ? String(emailEntry[1] || "").trim() : "";
 }
 
 function recordNotificationAudit_(registration, decision, outcome, details, timestamp) {

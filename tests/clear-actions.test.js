@@ -537,7 +537,8 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
       status: "APPROVED",
       committee: "UNSC",
       country: "United states of america",
-      allocationSlot: "Delegate A"
+      allocationSlot: "Delegate A",
+      notificationRecipient: "one@example.test"
     };
     const approved = await postDecision(approvedRegistration.id, approvalBody);
     assert.equal(approved.statusCode, 200);
@@ -560,7 +561,8 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
       status: "APPROVED",
       committee: "UNSC",
       country: "United kingdom",
-      allocationSlot: "Delegate A"
+      allocationSlot: "Delegate A",
+      notificationRecipient: "two@example.test"
     });
     assert.equal(fullCommittee.statusCode, 409);
     assert.match(JSON.parse(fullCommittee.body).error, /full/i);

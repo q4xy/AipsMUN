@@ -94,6 +94,9 @@ module.exports = async function registrationHandler(request, response) {
   const allocationCommittee = typeof body.allocationCommittee === "string"
     ? body.allocationCommittee.trim().toUpperCase()
     : committee.toUpperCase();
+  const notificationRecipient = typeof body.notificationRecipient === "string"
+    ? body.notificationRecipient.trim()
+    : "";
   if (["APPROVED", "REJECTED"].includes(body.status) &&
       !["AUTOMATED", "MANUAL"].includes(notificationMethod)) {
     response.statusCode = 400;
@@ -102,6 +105,12 @@ module.exports = async function registrationHandler(request, response) {
   if (body.status === "APPROVED" && !committee) {
     response.statusCode = 400;
     return response.end(JSON.stringify({ error: "Select a committee assignment." }));
+  }
+  if (body.status === "APPROVED" &&
+      (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notificationRecipient) ||
+       notificationRecipient.length > 254)) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Enter a valid email address for the approval notification." }));
   }
   if (body.status === "APPROVED" && usesCountryAllocation &&
       (typeof body.country !== "string" || !body.country.trim() ||
@@ -125,6 +134,7 @@ module.exports = async function registrationHandler(request, response) {
       id,
       status: body.status,
       ...(body.status === "APPROVED" ? { committee } : {}),
+      ...(body.status === "APPROVED" ? { notificationRecipient } : {}),
       ...(body.status === "APPROVED" || body.status === "REJECTED"
         ? { notificationMethod }
         : {}),

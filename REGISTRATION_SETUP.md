@@ -103,6 +103,9 @@ included in this repository.
    with its source matrix, and uses Apple-style green/orange status colors. The
    selected country is reserved in its source matrix while the final committee
    and exact country are included in automated and manual decision emails.
+   The approval dialog requires a valid recipient email, prefilled from the
+   Google Form response. Automated approval notifications are sent to the
+   address entered there.
 10. For decision emails, sign in to Apps Script as the account that is already
    authorized to send Secretariat mail and run `authorizeEmailNotifications`
    once to grant Gmail sending permission. Apps Script uses that execution

@@ -308,6 +308,25 @@ test("authenticated dashboard loads registrations and submits individual decisio
     }, missingCommittee);
     assert.equal(missingCommittee.statusCode, 400);
 
+    const missingRecipient = createResponse();
+    await decision({
+      method: "POST",
+      headers: {
+        cookie: sessionCookie,
+        origin: "https://aipsmun.vercel.app",
+        host: "aipsmun.vercel.app",
+        "content-type": "application/json"
+      },
+      query: { id: registration.id },
+      body: {
+        status: "APPROVED",
+        committee: "ECOSOC",
+        country: "India",
+        allocationSlot: "Delegate"
+      }
+    }, missingRecipient);
+    assert.equal(missingRecipient.statusCode, 400);
+
     for (const status of ["APPROVED", "REJECTED"]) {
       const result = createResponse();
       const body = status === "APPROVED"
@@ -317,6 +336,7 @@ test("authenticated dashboard loads registrations and submits individual decisio
             country: "India",
             allocationSlot: "Delegate",
             allocationCommittee: "UNSC",
+            notificationRecipient: "alternate@example.test",
             notificationMethod: "MANUAL"
           }
         : { status, notificationMethod: "MANUAL" };
@@ -354,7 +374,12 @@ test("authenticated dashboard loads registrations and submits individual decisio
           "content-type": "application/json"
         },
         query: { id: registration.id },
-        body: { status, ...(status === "APPROVED" ? { committee } : {}) }
+        body: {
+          status,
+          ...(status === "APPROVED"
+            ? { committee, notificationRecipient: "alternate@example.test" }
+            : {})
+        }
       }, result);
       assert.equal(result.statusCode, 200);
       assert.equal(JSON.parse(result.body).registration.status, status);
@@ -393,10 +418,12 @@ test("authenticated dashboard loads registrations and submits individual decisio
     assert.equal(backendCalls[1].allocationSlot, "Delegate");
     assert.equal(backendCalls[1].allocationCommittee, "UNSC");
     assert.equal(backendCalls[1].notificationMethod, "MANUAL");
+    assert.equal(backendCalls[1].notificationRecipient, "alternate@example.test");
     assert.equal(backendCalls[2].notificationMethod, "MANUAL");
     assert.equal("committee" in backendCalls[2], false);
     for (const index of [3, 4]) {
       assert.equal(backendCalls[index].committee, index === 3 ? "IPJ" : "IPP");
+      assert.equal(backendCalls[index].notificationRecipient, "alternate@example.test");
       assert.equal("country" in backendCalls[index], false);
       assert.equal("allocationSlot" in backendCalls[index], false);
     }

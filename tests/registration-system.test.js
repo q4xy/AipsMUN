@@ -873,6 +873,7 @@ test("approval notification sends one premium email and persists SENT", () => {
     committee: "UNSC",
     country: "United states of america",
     allocationSlot: "Delegate A",
+    notificationRecipient: "alternate@example.test",
     actor: "Secretariat Administrator"
   });
   const repeated = harness.post("decide", {
@@ -889,7 +890,7 @@ test("approval notification sends one premium email and persists SENT", () => {
   assert.equal(approved.data.registration.notificationError, "");
   assert.equal(repeated.data.unchanged, true);
   assert.equal(harness.sentEmails.length, 1);
-  assert.equal(harness.sentEmails[0][0], "one@example.test");
+  assert.equal(harness.sentEmails[0][0], "alternate@example.test");
   assert.equal(harness.sentEmails[0][1],
     "AIPS MUN 2026 | Registration Approval Confirmation");
   assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: United states of america/);
@@ -936,6 +937,7 @@ test("manual approval saves the allocation, returns a populated email, and never
     committee: "UNSC",
     country: "United states of america",
     allocationSlot: "Delegate A",
+    notificationRecipient: "alternate@example.test",
     notificationMethod: "MANUAL",
     actor: "Secretariat Administrator"
   };
@@ -948,7 +950,7 @@ test("manual approval saves the allocation, returns a populated email, and never
   assert.equal(result.data.registration.notificationStatus, "MANUAL_COMPOSE_OPENED");
   assert.equal(result.data.registration.notificationError,
     "HTML Gmail draft created; email delivery is unconfirmed.");
-  assert.equal(result.data.manualEmail.to, "one@example.test");
+  assert.equal(result.data.manualEmail.to, "alternate@example.test");
   assert.equal(result.data.manualEmail.subject,
     "AIPS MUN 2026 | Registration Approval Confirmation");
   assert.match(result.data.manualEmail.body, /Dear Delegate One,/);
@@ -963,7 +965,7 @@ test("manual approval saves the allocation, returns a populated email, and never
   assert.equal(repeated.data.unchanged, true);
   assert.equal(repeated.data.manualEmail, undefined);
   assert.equal(harness.createdDrafts.length, 1);
-  assert.equal(harness.createdDrafts[0].to, "one@example.test");
+  assert.equal(harness.createdDrafts[0].to, "alternate@example.test");
   assert.equal(harness.createdDrafts[0].subject,
     "AIPS MUN 2026 | Registration Approval Confirmation");
   assert.equal(harness.createdDrafts[0].options.htmlBody, result.data.manualEmail.htmlBody);
@@ -1798,8 +1800,8 @@ test("approval popup offers every configured committee and marks submitted prefe
   assert.match(script, /modalConfirmBtn\.disabled = true/);
   assert.match(script, /const needsAllocation = committee =>\s*!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\)/);
   assert.match(script, /allocationControls\.hidden = !requiresAllocation/);
-  assert.match(script, /modalConfirmBtn\.disabled = !selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && !\(selectedCountry && selectedSlot\)\)/);
-  assert.match(script, /if \(!selectedCommittee \|\|\s*\(needsAllocation\(selectedCommittee\) && \(!selectedCountry \|\| !selectedSlot\)\)\) return/);
+  assert.match(script, /modalConfirmBtn\.disabled = !selectedCommittee \|\|\s*!hasValidRecipient\(\) \|\|\s*\(needsAllocation\(selectedCommittee\) && !\(selectedCountry && selectedSlot\)\)/);
+  assert.match(script, /if \(!selectedCommittee \|\|\s*!hasValidRecipient\(\) \|\|\s*\(needsAllocation\(selectedCommittee\) && \(!selectedCountry \|\| !selectedSlot\)\)\) return/);
   assert.match(script, /!COMMITTEES_WITHOUT_COUNTRY_ALLOCATION\.has\(committee\) &&\s*!currentCountryMatrix\.some\(item => item\.committee === committee\)/);
   assert.match(script, /fillCountryOptions\(selectedCommittee\)/);
   assert.match(script, /allocationCountryEntries = currentCountryMatrix\.flatMap\(committeeData =>/);
@@ -1820,6 +1822,9 @@ test("approval popup offers every configured committee and marks submitted prefe
   assert.match(script, /createGmailDraftUrl/);
   assert.match(script, /email\.draftUrl/);
   assert.match(script, /notificationMethod/);
+  assert.match(script, /notificationRecipientInput\.type = "email"/);
+  assert.match(script, /\{ notificationRecipient \}/);
+  assert.match(script, /notificationRecipientInput\.value\.trim\(\)/);
   assert.doesNotMatch(script, /navigator\.clipboard/);
   assert.match(script, /modalCancelBtn\.addEventListener\("click", closeModal\)/);
   const closeModal = script.match(/function closeModal\(\) \{([\s\S]*?)\n    \}/);
