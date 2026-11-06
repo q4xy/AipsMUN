@@ -44,6 +44,32 @@ const COMMITTEE_NAMES = {
 };
 const OFFICIAL_CONTACT_EMAIL = "saravanan.1968@zionschool.ac.in";
 const COUNTRY_MATRIX_COMMITTEES = ["ECOSOC", "UNSC", "CCC"];
+const WORKBOOK_GREEN_EMAIL_APPROVALS = [
+  ["UNSC", "K INIYAN SHREEKAR", "iniyanshreekar.1556@zionschool.ac.in", "South Africa"],
+  ["UNSC", "TARUN VINAY", "tarunvinayn.20111042@zionschool.ac.in", "Russia"],
+  ["UNSC", "Mohamed Haashir M", "mohammedhaashir.953@zionschool.ac.in", "France"],
+  ["UNSC", "Viswalekshmi V", "viswalekshmi.2182@zionschool.ac.in", "USA"],
+  ["UNSC", "D Anirudh", "anirudh.5792@zionschool.ac.in", "China"],
+  ["UNSC", "Adrian Isaac", "adrianisaac.6966@zionschool.ac.in", "United Kingdom"],
+  ["UNSC", "Prasannna Sachin E", "prasannasachine40920@zionschool.ac.in", "Japan"],
+  ["UNSC", "Vithuchanth.D.K", "vithuchanthdk40146@zionschool.ac.in", "Israel"],
+  ["UNSC", "Saarathy V.M", "saarathyvm40149@zionschool.ac.in", "Qatar"],
+  ["UNSC", "ARLINE BESSIE GOLD B", "arlinebessiegold.1011@zionschool.ac.in", "Saudi Arabia"],
+  ["UNSC", "NISHITHA", "nishithar.30110900@zionschool.ac.in", "Iran"],
+  ["ECOSOC", "S S Tejasvin", "tejasvin.1679@zionschool.ac.in", "Colombia"],
+  ["ECOSOC", "Shreevandhani", "shreevandhani.1936@zionschool.ac.in", "China"],
+  ["ECOSOC", "Akshayaa KS", "akshayaa.1062@zionschool.ac.in", "India"],
+  ["ECOSOC", "LEKSHAYA", "lekshayak.30110900@zionschool.ac.in", "Turkey"],
+  ["CCC", "Vishwa.D", "vishwa.7266@zionschool.ac.in", "Australia"],
+  ["CCC", "Raghunandhan Sureshbabu", "", "Gautemala"],
+  ["CCC", "Sahasra.S", "sahasra.1921@zionschool.ac.in", "Indonesia"],
+  ["CCC", "IMMACULATE CYNDRELLA.A", "immaculatecyndrella.5943@zionschool.ac.in", "Thailand"],
+  ["CCC", "PRARTHANA PRASOON", "prathanaprasoon.6152@zionschool.ac.in", "India"],
+  ["IPJ", "SYMONA ANDREA J", "symonaandrea.3980@zionschool.ac.in", ""],
+  ["IPJ", "APARNA S", "aparna.6529@zionschool.ac.in", ""],
+  ["IPP", "MERUSRI P", "merusri.1070@zionschool.ac.in", ""],
+  ["IPP", "KOYEL", "koyel.5800@zionschool.ac.in", ""]
+];
 const HEALTH_STATE_PROPERTY = "REGISTRATION_HEALTH_STATE";
 const HEALTH_EVENTS_PROPERTY = "REGISTRATION_HEALTH_EVENTS";
 const HEALTH_INCIDENT_PROPERTY = "REGISTRATION_HEALTH_ACTIVE_INCIDENT";
@@ -61,7 +87,8 @@ const DEFAULT_COUNTRY_MATRIX = {
   UNSC: [
     "United states of america", "United kingdom", "France", "Russian Federation",
     "China", "Iran", "Saudi Arabia", "Pakistan", "India", "Bahrain", "Egypt",
-    "Turkiye", "Japan", "Germany", "United arab emirates", "Israel", "Qatar"
+    "Turkiye", "Japan", "Germany", "United arab emirates", "Israel", "Qatar",
+    "South Africa"
   ],
   CCC: [
     "United States", "China", "Russia", "United kingdom", "France", "India",
@@ -678,6 +705,8 @@ function dispatchRequest_(request) {
       return sendManualConfirmation_(request);
     case "backfillManualConfirmations":
       return backfillManualConfirmations_(request);
+    case "syncWorkbookGreenApprovals":
+      return syncWorkbookGreenApprovals_(request);
     case "retryNotification":
       return retryDecisionNotification_(request);
     case "removeRegistration":
@@ -1011,6 +1040,228 @@ function parseManualConfirmationAudit_(details) {
     committee: match[3],
     country: String(match[4] || "").trim()
   };
+}
+
+function syncWorkbookGreenApprovals_(request) {
+  const actor = String(request.actor || "").trim();
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+  const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
+  const registrations = readRegistrationRows_(sheet);
+  const knownEmails = new Map();
+  registrations.forEach(function (registration, index) {
+    const email = registeredEmail_(registration).toLowerCase();
+    if (!email) return;
+    if (!knownEmails.has(email)) knownEmails.set(email, []);
+    knownEmails.get(email).push({
+      registration: registration,
+      sheetRow: index + 2
+    });
+  });
+
+  const datasetEmails = new Set();
+  const targets = [];
+  const summary = {
+    imported: 0,
+    updated: 0,
+    unchanged: 0,
+    skippedMissingEmail: 0,
+    skippedUnavailable: 0,
+    skippedInvalid: 0
+  };
+  WORKBOOK_GREEN_EMAIL_APPROVALS.forEach(function (entry) {
+    const committee = entry[0];
+    const name = String(entry[1] || "").trim();
+    const email = String(entry[2] || "").trim().toLowerCase();
+    const requestedCountry = String(entry[3] || "").trim();
+    if (!email) {
+      summary.skippedMissingEmail += 1;
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name ||
+        !Object.prototype.hasOwnProperty.call(DEFAULT_CAPACITIES, committee) ||
+        datasetEmails.has(email)) {
+      summary.skippedInvalid += 1;
+      return;
+    }
+    datasetEmails.add(email);
+    const matches = knownEmails.get(email) || [];
+    if (matches.some(function (match) { return Boolean(match.registration.deletedAt); }) ||
+        matches.filter(function (match) { return !match.registration.deletedAt; }).length > 1) {
+      summary.skippedInvalid += 1;
+      return;
+    }
+    targets.push({
+      committee: committee,
+      name: name,
+      email: email,
+      requestedCountry: requestedCountry,
+      existing: matches.find(function (match) { return !match.registration.deletedAt; }) || null
+    });
+  });
+
+  const targetIds = new Set(targets.filter(function (target) {
+    return target.existing;
+  }).map(function (target) { return target.existing.registration.id; }));
+  const stagedRegistrations = registrations.filter(function (registration) {
+    return !targetIds.has(registration.id);
+  });
+  const now = new Date().toISOString();
+  targets.forEach(function (target) {
+    const preserveExistingOnSkip = function () {
+      if (target.existing) stagedRegistrations.push(target.existing.registration);
+    };
+    const approvedCount = stagedRegistrations.filter(function (registration) {
+      return !registration.deletedAt &&
+        registration.status === "APPROVED" &&
+        registration.committee === target.committee;
+    }).length;
+    if (approvedCount >= getCapacities_()[target.committee]) {
+      summary.skippedUnavailable += 1;
+      preserveExistingOnSkip();
+      return;
+    }
+
+    const usesCountryAllocation = COUNTRY_MATRIX_COMMITTEES.includes(target.committee);
+    let allocatedCountry = "";
+    let allocationSlot = "";
+    if (usesCountryAllocation) {
+      const countryMatrix = getCountryMatrix_(stagedRegistrations)
+        .find(function (item) { return item.committee === target.committee; });
+      const normalizedCountry = target.requestedCountry.toLowerCase();
+      const countryAliases = {
+        "russia": "russian federation",
+        "usa": "united states of america",
+        "united kingdom": "united kingdom"
+      };
+      const countryEntry = countryMatrix && countryMatrix.countries.find(function (entry) {
+        const configured = entry.country.toLowerCase();
+        return configured === normalizedCountry ||
+          configured === (countryAliases[normalizedCountry] || normalizedCountry) ||
+          (normalizedCountry === "ind" && configured === "india");
+      });
+      const availableSlot = countryEntry && countryEntry.slots.find(function (slot) {
+        return slot.status === "AVAILABLE";
+      });
+      if (!availableSlot) {
+        summary.skippedUnavailable += 1;
+        preserveExistingOnSkip();
+        return;
+      }
+      allocatedCountry = countryEntry.country;
+      allocationSlot = availableSlot.slot;
+    }
+
+    const registration = target.existing
+      ? target.existing.registration
+      : {
+        id: Utilities.getUuid(),
+        responseKey: "workbook-green-email:" + target.email,
+        submittedAt: now,
+        responses: {}
+      };
+    const previousStatus = target.existing ? registration.status : "MANUAL";
+    const responses = Object.assign({}, registration.responses || {});
+    const nameKey = Object.keys(responses).find(function (key) {
+      return /delegate name|student name|full name/i.test(key);
+    }) || "Delegate name";
+    responses[nameKey] = target.name;
+    const emailKey = Object.keys(responses).find(function (key) {
+      return /email/i.test(key);
+    }) || "Email Address";
+    if (!responses[emailKey]) responses[emailKey] = target.email;
+    const unchanged = Boolean(
+      target.existing &&
+      registration.status === "APPROVED" &&
+      registration.committee === target.committee &&
+      registration.allocatedCountry === allocatedCountry &&
+      registration.allocationSlot === allocationSlot &&
+      registration.allocationCommittee === (usesCountryAllocation ? target.committee : "") &&
+      registration.notificationStatus === "SENT" &&
+      String(registration.responses[nameKey] || "").trim() === target.name
+    );
+    if (unchanged) {
+      summary.unchanged += 1;
+      stagedRegistrations.push(registration);
+      return;
+    }
+
+    const auditTrail = (registration.auditTrail || []).slice();
+    auditTrail.push({
+      from: previousStatus,
+      to: "APPROVED",
+      actor: actor,
+      at: now,
+      committee: target.committee,
+      source: "Workbook green email-sent row",
+      ...(usesCountryAllocation ? {
+        country: allocatedCountry,
+        allocationSlot: allocationSlot,
+        allocationCommittee: target.committee
+      } : {})
+    });
+    Object.assign(registration, {
+      committee: target.committee,
+      responses: responses,
+      status: "APPROVED",
+      approvedAt: registration.approvedAt || now,
+      approvedBy: registration.approvedBy || actor,
+      auditTrail: auditTrail,
+      notificationStatus: "SENT",
+      notificationAt: registration.notificationAt || now,
+      notificationError: "",
+      allocatedCountry: allocatedCountry,
+      allocationSlot: allocationSlot,
+      allocationCommittee: usesCountryAllocation ? target.committee : ""
+    });
+
+    const values = {
+      id: registration.id,
+      responseKey: registration.responseKey,
+      submittedAt: registration.submittedAt,
+      committee: registration.committee,
+      responseJson: JSON.stringify(registration.responses),
+      status: registration.status,
+      approvedAt: registration.approvedAt,
+      approvedBy: registration.approvedBy,
+      rejectedAt: registration.rejectedAt || "",
+      rejectedBy: registration.rejectedBy || "",
+      auditTrail: JSON.stringify(registration.auditTrail),
+      deletedAt: registration.deletedAt || "",
+      deletedBy: registration.deletedBy || "",
+      notificationStatus: registration.notificationStatus,
+      notificationAt: registration.notificationAt,
+      notificationError: registration.notificationError,
+      allocatedCountry: registration.allocatedCountry,
+      allocationSlot: registration.allocationSlot,
+      allocationCommittee: registration.allocationCommittee
+    };
+    const rowValues = REGISTRATION_HEADERS.map(function (header) {
+      return Object.prototype.hasOwnProperty.call(values, header) ? values[header] : "";
+    });
+    if (target.existing) {
+      sheet.getRange(target.existing.sheetRow, 1, 1, REGISTRATION_HEADERS.length)
+        .setValues([rowValues]);
+      summary.updated += 1;
+    } else {
+      sheet.appendRow(rowValues);
+      summary.imported += 1;
+    }
+    stagedRegistrations.push(registration);
+  });
+
+  recordAuditLogEntry_({
+    actor: actor,
+    action: "WORKBOOK_GREEN_APPROVALS_SYNCED",
+    details: "Workbook green email-sent rows: " + summary.imported +
+      " imported, " + summary.updated + " updated, " + summary.unchanged +
+      " already current, " + summary.skippedMissingEmail +
+      " skipped for missing email, " + summary.skippedUnavailable +
+      " skipped for full capacity or unavailable country slot, and " +
+      summary.skippedInvalid + " skipped as invalid or ambiguous."
+  });
+  return summary;
 }
 
 function decideRegistration_(request) {

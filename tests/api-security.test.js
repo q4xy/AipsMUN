@@ -560,6 +560,19 @@ test("manual confirmation API authenticates, validates, and submits the manual e
       actor: "Secretariat Administrator",
       token: "test-only-backend-token"
     });
+
+    const workbookSync = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers,
+      body: { action: "sync-workbook" }
+    }, workbookSync);
+    assert.equal(workbookSync.statusCode, 200);
+    assert.deepEqual(backendCalls.at(-1), {
+      action: "syncWorkbookGreenApprovals",
+      actor: "Secretariat Administrator",
+      token: "test-only-backend-token"
+    });
   } finally {
     global.fetch = originalFetch;
   }

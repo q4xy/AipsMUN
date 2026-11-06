@@ -81,6 +81,12 @@ included in this repository.
    the audit log using the first available country slot. Existing registrations
    are not overwritten; entries whose delegate already has a registration or
    whose committee/country has no available capacity are skipped and counted.
+   **SYNC GREEN EMAIL ROWS FROM WORKBOOK** syncs the green `EMAIL SENT` rows
+   from `AIPSMUN'26 REGISTRATION AND ALLOTMENT - our ref.xlsx` as approved
+   delegates, updates matching registrations without replacing their IDs or
+   other form responses, and does not resend emails. Country aliases are mapped
+   to the configured committee matrix; the green row with no email is reported
+   as skipped.
 9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
