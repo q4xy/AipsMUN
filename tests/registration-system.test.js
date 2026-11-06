@@ -561,7 +561,7 @@ test("form submit row 20 imports despite a stale row-number responseKey and rema
   assert.equal(JSON.stringify(skipLog).includes("New Delegate"), false);
 });
 
-test("country matrix matches workbook countries and preserves single- and dual-delegate structures", () => {
+test("country matrix matches workbook countries and supports multiple delegates per country", () => {
   const harness = createHarness();
   const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
   assert.deepEqual(matrix.map(item => [item.committee, item.countries.length]), [
@@ -593,11 +593,11 @@ test("country matrix matches workbook countries and preserves single- and dual-d
   );
   assert.deepEqual(
     matrix.find(item => item.committee === "ECOSOC").countries[0].slots.map(slot => slot.slot),
-    ["Delegate"]
+    ["Delegate", "Delegate 2"]
   );
   assert.deepEqual(
     matrix.find(item => item.committee === "CCC").countries[0].slots.map(slot => slot.slot),
-    ["Delegate"]
+    ["Delegate", "Delegate 2"]
   );
   assert.deepEqual(
     matrix.find(item => item.committee === "CCC").countries.map(item => item.country),
@@ -616,19 +616,22 @@ test("country matrix matches workbook countries and preserves single- and dual-d
   ));
 });
 
-test("missing workbook countries are restored in every Config matrix without overwriting states", () => {
+test("existing country matrices gain a second delegate slot without overwriting states", () => {
   const harness = createHarness();
   const config = harness.sheets.get("Config");
   const ecosocRow = config.rows.findIndex(row => row[0] === "countryMatrix.ECOSOC");
   const cccRow = config.rows.findIndex(row => row[0] === "countryMatrix.CCC");
   const existingMatrix = JSON.parse(config.rows[ecosocRow][1])
     .filter(country => country.country !== "North Korea");
+  existingMatrix.forEach(country => { country.slots = country.slots.slice(0, 1); });
   existingMatrix[0].slots[0].status = "RESERVED";
   config.getRange(ecosocRow + 1, 2).setValues([[JSON.stringify(existingMatrix)]]);
   config.getRange(cccRow + 1, 2).setValues([["[]"]]);
 
   harness.context.ensureSchema_();
   const savedEcosoc = JSON.parse(config.rows[ecosocRow][1]);
+  const savedUnsc = JSON.parse(config.rows.find(row =>
+    row[0] === "countryMatrix.UNSC")[1]);
   const savedCcc = JSON.parse(config.rows[cccRow][1]);
   const view = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
   assert.deepEqual(
@@ -638,6 +641,12 @@ test("missing workbook countries are restored in every Config matrix without ove
   );
   assert.equal(savedEcosoc.filter(country => country.country === "North Korea").length, 1);
   assert.equal(savedEcosoc[0].slots[0].status, "RESERVED");
+  assert.deepEqual(savedEcosoc[0].slots.map(slot => [slot.slot, slot.status]), [
+    ["Delegate", "RESERVED"],
+    ["Delegate 2", "AVAILABLE"]
+  ]);
+  assert.equal(savedUnsc[0].slots.length, 2);
+  assert.equal(savedCcc[0].slots.length, 2);
   assert.equal(
     view.find(committee => committee.committee === "ECOSOC")
       .countries.find(country => country.country === "North Korea").status,
@@ -645,9 +654,47 @@ test("missing workbook countries are restored in every Config matrix without ove
   );
   assert.equal(
     view.find(committee => committee.committee === "ECOSOC").countries[0].status,
-    "RESERVED"
+    "AVAILABLE"
   );
   assert.equal(view.find(committee => committee.committee === "CCC").countries.length, 20);
+});
+
+test("the same ECOSOC or CCC country can be assigned to two delegates", () => {
+  for (const committee of ["ECOSOC", "CCC"]) {
+    const harness = createHarness();
+    [2, 3, 4].forEach(harness.submitRow);
+    const [first, second, third] = harness.registrations();
+
+    for (const [registration, allocationSlot] of [
+      [first, "Delegate"],
+      [second, "Delegate 2"]
+    ]) {
+      const result = harness.post("decide", {
+        id: registration.id,
+        status: "APPROVED",
+        committee,
+        country: "India",
+        allocationSlot,
+        actor: "Admin"
+      });
+      assert.equal(result.ok, true);
+    }
+
+    const repeatedSlot = harness.post("decide", {
+      id: third.id,
+      status: "APPROVED",
+      committee,
+      country: "India",
+      allocationSlot: "Delegate",
+      actor: "Admin"
+    });
+    assert.equal(repeatedSlot.ok, false);
+    assert.equal(repeatedSlot.code, 409);
+
+    const country = harness.post("registrations", { status: "ALL" }).data.countryMatrix
+      .find(item => item.committee === committee).countries.find(item => item.country === "India");
+    assert.deepEqual(country.slots.map(slot => slot.status), ["ALLOTTED", "ALLOTTED"]);
+  }
 });
 
 test("country allocation preserves reserved states and rejects reserved countries", () => {

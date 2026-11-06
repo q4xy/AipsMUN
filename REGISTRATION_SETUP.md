@@ -91,8 +91,10 @@ included in this repository.
    keys are absent; it preserves later status or country edits. Schema
    initialization also restores any missing workbook countries in all three
    matrices, without changing existing configured countries or slot statuses.
-   ECOSOC and CCC use one `Delegate` slot per country. UNSC uses separate
-   `Delegate A` and `Delegate B` slots. Use `AVAILABLE`, `ALLOTTED`, or
+   ECOSOC and CCC use `Delegate` and `Delegate 2` slots per country. UNSC uses
+   separate `Delegate A` and `Delegate B` slots. Schema initialization adds
+   the second slot to existing single-slot ECOSOC and CCC country entries while
+   preserving existing slot assignments and statuses. Use `AVAILABLE`, `ALLOTTED`, or
    `RESERVED` for each slot status. Successful approvals are reflected as
    `ALLOTTED` from the saved registration record; Apps Script serializes
    allocation requests with the existing script lock and validates the current

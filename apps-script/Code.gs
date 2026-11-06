@@ -1380,7 +1380,7 @@ function defaultCountryMatrix_() {
     matrix[committee] = DEFAULT_COUNTRY_MATRIX[committee].map(function (country) {
       const slots = committee === "UNSC"
         ? ["Delegate A", "Delegate B"]
-        : ["Delegate"];
+        : ["Delegate", "Delegate 2"];
       return {
         country: country.trim(),
         slots: slots.map(function (slot) {
@@ -1947,6 +1947,13 @@ function ensureDefaultCountriesInConfig_() {
       knownCountries.add(defaultCountry.country.toLowerCase());
       updated = true;
     });
+    if (committee !== "UNSC") {
+      countries.forEach(function (country) {
+        if (!country || !Array.isArray(country.slots) || country.slots.length !== 1) return;
+        country.slots.push({ slot: "Delegate 2", status: "AVAILABLE" });
+        updated = true;
+      });
+    }
     if (!updated) return;
 
     const rowIndex = rows.findIndex(function (row) {
