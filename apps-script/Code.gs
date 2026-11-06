@@ -741,13 +741,13 @@ function sendManualConfirmation_(request) {
   if (!COUNTRY_MATRIX_COMMITTEES.includes(committee)) {
     throw backendError_(400, "Select a committee with a country allocation list.");
   }
-  const matrix = getCountryMatrix_().find(function (item) {
-    return item.committee === committee;
+  const countryExists = getCountryMatrix_().some(function (item) {
+    return item.countries.some(function (entry) {
+      return entry.country === country;
+    });
   });
-  if (!country || !matrix || !matrix.countries.some(function (item) {
-    return item.country === country;
-  })) {
-    throw backendError_(400, "Select a country from the chosen committee's list.");
+  if (!country || !countryExists) {
+    throw backendError_(400, "Select a country from the configured country lists.");
   }
 
   const registration = {

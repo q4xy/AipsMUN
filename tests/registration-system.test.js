@@ -933,8 +933,8 @@ test("manual slot confirmation emails an unregistered delegate with the approval
   const result = harness.post("sendManualConfirmation", {
     name: "Manual Delegate",
     email: "manual@example.test",
-    committee: "UNSC",
-    country: "Qatar",
+    committee: "CCC",
+    country: "Israel",
     actor: "Secretariat Administrator"
   });
 
@@ -943,17 +943,17 @@ test("manual slot confirmation emails an unregistered delegate with the approval
     sent: true,
     recipient: "manual@example.test",
     name: "Manual Delegate",
-    committee: "UNSC",
-    country: "Qatar"
+    committee: "CCC",
+    country: "Israel"
   });
   assert.equal(harness.sentEmails.length, 1);
   assert.equal(harness.sentEmails[0][0], "manual@example.test");
   assert.equal(harness.sentEmails[0][1], "AIPS MUN 2026 | Registration Approval Confirmation");
   assert.match(harness.sentEmails[0][2], /AIPS MUN 2026 \| Participation Confirmed/);
   assert.match(harness.sentEmails[0][2], /Dear Manual Delegate,/);
-  assert.match(harness.sentEmails[0][2], /COMMITTEE: United Nations Security Council/);
-  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: Qatar/);
-  assert.match(harness.sentEmails[0][3].htmlBody, /Qatar/);
+  assert.match(harness.sentEmails[0][2], /COMMITTEE: Continuous Crisis Committee/);
+  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: Israel/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Israel/);
   assert.equal(harness.registrations().length, before.length);
   assert.ok(harness.auditLog().some(entry =>
     entry.action === "MANUAL_DELEGATE_CONFIRMATION_SENT" &&
@@ -964,7 +964,7 @@ test("manual slot confirmation emails an unregistered delegate with the approval
     name: "Manual Delegate",
     email: "manual@example.test",
     committee: "UNSC",
-    country: "Not a UNSC country",
+    country: "Not a configured country",
     actor: "Secretariat Administrator"
   });
   assert.equal(invalidCountry.ok, false);
@@ -1894,7 +1894,7 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /emailInput\.required = true/);
   assert.match(script, /committeeSelect\.required = true/);
   assert.match(script, /countrySelect\.required = true/);
-  assert.match(script, /selected\?\.countries \|\| \[\]/);
+  assert.match(script, /currentCountryMatrix\.flatMap\(item =>\s*item\.countries\.map\(country => country\.country\)/);
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
 });
