@@ -434,6 +434,82 @@ test("authenticated dashboard loads registrations and submits individual decisio
   }
 });
 
+test("manual confirmation API authenticates, validates, and submits the manual email request", async () => {
+  configureAuthentication();
+  process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
+  process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";
+  const { createSession } = require("../lib/secretariat-security");
+  const manualConfirmation = require("../api/manual-confirmation");
+  const originalFetch = global.fetch;
+  const sessionCookie = `aipsmun_session=${createSession()}`;
+  const backendCalls = [];
+  global.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    backendCalls.push(request);
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: {
+          sent: true,
+          recipient: request.email,
+          name: request.name,
+          committee: request.committee,
+          country: request.country
+        }
+      })
+    };
+  };
+  const headers = {
+    cookie: sessionCookie,
+    origin: "https://aipsmun.vercel.app",
+    host: "aipsmun.vercel.app",
+    "content-type": "application/json"
+  };
+
+  try {
+    const unauthorized = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers: { ...headers, cookie: "" },
+      body: { name: "Delegate", email: "delegate@example.test", committee: "UNSC", country: "Qatar" }
+    }, unauthorized);
+    assert.equal(unauthorized.statusCode, 401);
+
+    const invalidEmail = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers,
+      body: { name: "Delegate", email: "not-an-email", committee: "UNSC", country: "Qatar" }
+    }, invalidEmail);
+    assert.equal(invalidEmail.statusCode, 400);
+
+    const sent = createResponse();
+    await manualConfirmation({
+      method: "POST",
+      headers,
+      body: { name: "Delegate", email: "delegate@example.test", committee: "UNSC", country: "Qatar" }
+    }, sent);
+    assert.equal(sent.statusCode, 200);
+    assert.equal(JSON.parse(sent.body).sent, true);
+    assert.deepEqual(
+      backendCalls.map(({ action, name, email, committee, country, actor }) =>
+        [action, name, email, committee, country, actor]),
+      [[
+        "sendManualConfirmation",
+        "Delegate",
+        "delegate@example.test",
+        "UNSC",
+        "Qatar",
+        "Secretariat Administrator"
+      ]]
+    );
+    assert.equal(backendCalls[0].token, "test-only-backend-token");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("public availability endpoint returns only the approved aggregate allowlist", async () => {
   process.env.REGISTRATION_BACKEND_URL = "https://script.google.com/macros/s/test/exec";
   process.env.REGISTRATION_BACKEND_TOKEN = "test-only-backend-token";

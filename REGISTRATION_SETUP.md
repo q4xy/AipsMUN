@@ -71,6 +71,10 @@ included in this repository.
    This final assignment drives capacity counts, committee lists,
    and approval email content; the original Form Responses data remains
    unchanged.
+   The dashboard also provides **MANUALLY SEND TO UNREGISTERED DELEGATES**.
+   This authenticated action requires a delegate name, email, committee, and
+   country, sends the standard slot-confirmation email immediately, and records
+   the send attempt in the audit log without creating a registration.
 9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only

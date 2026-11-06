@@ -927,6 +927,51 @@ test("approval notification sends one premium email and persists SENT", () => {
   );
 });
 
+test("manual slot confirmation emails an unregistered delegate with the approval template", () => {
+  const harness = createHarness();
+  const before = harness.registrations();
+  const result = harness.post("sendManualConfirmation", {
+    name: "Manual Delegate",
+    email: "manual@example.test",
+    committee: "UNSC",
+    country: "Qatar",
+    actor: "Secretariat Administrator"
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data, {
+    sent: true,
+    recipient: "manual@example.test",
+    name: "Manual Delegate",
+    committee: "UNSC",
+    country: "Qatar"
+  });
+  assert.equal(harness.sentEmails.length, 1);
+  assert.equal(harness.sentEmails[0][0], "manual@example.test");
+  assert.equal(harness.sentEmails[0][1], "AIPS MUN 2026 | Registration Approval Confirmation");
+  assert.match(harness.sentEmails[0][2], /AIPS MUN 2026 \| Participation Confirmed/);
+  assert.match(harness.sentEmails[0][2], /Dear Manual Delegate,/);
+  assert.match(harness.sentEmails[0][2], /COMMITTEE: United Nations Security Council/);
+  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: Qatar/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /Qatar/);
+  assert.equal(harness.registrations().length, before.length);
+  assert.ok(harness.auditLog().some(entry =>
+    entry.action === "MANUAL_DELEGATE_CONFIRMATION_SENT" &&
+    /manual@example\.test/.test(entry.details)
+  ));
+
+  const invalidCountry = harness.post("sendManualConfirmation", {
+    name: "Manual Delegate",
+    email: "manual@example.test",
+    committee: "UNSC",
+    country: "Not a UNSC country",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(invalidCountry.ok, false);
+  assert.equal(invalidCountry.code, 400);
+  assert.equal(harness.sentEmails.length, 1);
+});
+
 test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
   const harness = createHarness();
   harness.submitRow(2);
@@ -1838,6 +1883,20 @@ test("approval popup offers every configured committee and marks submitted prefe
     fs.readFileSync(path.join(__dirname, "..", "secretariat.css"), "utf8"),
     /\.approval-country-allocation-status\.is-allocated,[\s\S]*?color:\s*#FF9F0A/
   );
+});
+
+test("dashboard provides a manual unregistered-delegate confirmation form", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
+  assert.match(html, /MANUALLY SEND TO UNREGISTERED DELEGATES/);
+  assert.match(script, /function openManualConfirmationDialog\(\)/);
+  assert.match(script, /nameInput\.required = true/);
+  assert.match(script, /emailInput\.required = true/);
+  assert.match(script, /committeeSelect\.required = true/);
+  assert.match(script, /countrySelect\.required = true/);
+  assert.match(script, /selected\?\.countries \|\| \[\]/);
+  assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
+  assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {

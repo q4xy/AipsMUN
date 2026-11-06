@@ -674,6 +674,8 @@ function dispatchRequest_(request) {
       return getRegistrationById_(request.id);
     case "decide":
       return decideRegistration_(request);
+    case "sendManualConfirmation":
+      return sendManualConfirmation_(request);
     case "retryNotification":
       return retryDecisionNotification_(request);
     case "removeRegistration":
@@ -719,6 +721,79 @@ function retryDecisionNotification_(request) {
   });
   sendDecisionNotification_(sheet, index + 2, registration, registration.status, timestamp);
   return { registration: registration, retried: true };
+}
+
+function sendManualConfirmation_(request) {
+  const actor = String(request.actor || "").trim();
+  const name = String(request.name || "").trim();
+  const recipient = String(request.email || "").trim();
+  const committee = normalizeCommittee_(request.committee || "");
+  const country = String(request.country || "").trim();
+  if (!actor || actor.length > 120) {
+    throw backendError_(400, "Invalid administrator identity.");
+  }
+  if (!name || name.length > 120) {
+    throw backendError_(400, "Enter a delegate name of 1 to 120 characters.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 254) {
+    throw backendError_(400, "Enter a valid delegate email address.");
+  }
+  if (!COUNTRY_MATRIX_COMMITTEES.includes(committee)) {
+    throw backendError_(400, "Select a committee with a country allocation list.");
+  }
+  const matrix = getCountryMatrix_().find(function (item) {
+    return item.committee === committee;
+  });
+  if (!country || !matrix || !matrix.countries.some(function (item) {
+    return item.country === country;
+  })) {
+    throw backendError_(400, "Select a country from the chosen committee's list.");
+  }
+
+  const registration = {
+    id: "Not applicable (manual confirmation)",
+    committee: committee,
+    allocatedCountry: country,
+    allocationSlot: "",
+    allocationCommittee: committee,
+    responses: { "Delegate name": name }
+  };
+  const timestamp = new Date().toISOString();
+  let deliveryError = "";
+  const executingAccount = String(Session.getEffectiveUser().getEmail() || "").trim();
+  try {
+    GmailApp.sendEmail(
+      recipient,
+      decisionEmailSubject_("APPROVED"),
+      buildDecisionEmailText_(registration, "APPROVED"),
+      {
+        htmlBody: buildDecisionEmailHtml_(registration, "APPROVED"),
+        name: "AIPS MUN 2026 Secretariat"
+      }
+    );
+  } catch (error) {
+    deliveryError = String(error.message || "Email delivery failed.");
+  }
+  if (deliveryError) {
+    recordAuditLogEntry_({
+      timestamp: timestamp,
+      actor: actor,
+      action: "MANUAL_DELEGATE_CONFIRMATION_FAILED",
+      details: "Manual slot confirmation for " + name + " (" + recipient +
+        ") in " + committee + " / " + country + " failed: " + deliveryError
+    });
+    throw backendError_(502, "The confirmation email could not be sent: " + deliveryError);
+  }
+  recordAuditLogEntry_({
+    timestamp: timestamp,
+    actor: actor,
+    action: "MANUAL_DELEGATE_CONFIRMATION_SENT",
+    details: "Manual slot confirmation sent to " + recipient + " for " +
+      name + " (" + committee + " / " + country +
+      "). Gmail accepted the send request; recipient delivery is not confirmed." +
+      (executingAccount ? " Apps Script execution account: " + executingAccount : "")
+  });
+  return { sent: true, recipient: recipient, name: name, committee: committee, country: country };
 }
 
 function decideRegistration_(request) {

@@ -1,0 +1,68 @@
+const { callRegistrationBackend } = require("../lib/registration-backend");
+const {
+  getJsonBody,
+  isAuthConfigured,
+  readSession,
+  requireSameOrigin,
+  setPrivateHeaders
+} = require("../lib/secretariat-security");
+
+const COUNTRY_ALLOCATION_COMMITTEES = new Set(["UNSC", "ECOSOC", "CCC"]);
+
+module.exports = async function manualConfirmation(request, response) {
+  setPrivateHeaders(response);
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  if (request.method !== "POST") {
+    response.setHeader("Allow", "POST");
+    response.statusCode = 405;
+    return response.end(JSON.stringify({ error: "Method not allowed." }));
+  }
+  const session = isAuthConfigured() && readSession(request);
+  if (!session) {
+    response.statusCode = 401;
+    return response.end(JSON.stringify({ error: "Authentication required." }));
+  }
+  if (!requireSameOrigin(request)) {
+    response.statusCode = 403;
+    return response.end(JSON.stringify({ error: "Request origin could not be verified." }));
+  }
+  const body = getJsonBody(request);
+  if (!body) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "A request body is required." }));
+  }
+
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const committee = typeof body.committee === "string"
+    ? body.committee.trim().toUpperCase()
+    : "";
+  const country = typeof body.country === "string" ? body.country.trim() : "";
+  if (!name || name.length > 120) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Enter a delegate name of 1 to 120 characters." }));
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Enter a valid delegate email address." }));
+  }
+  if (!COUNTRY_ALLOCATION_COMMITTEES.has(committee) || !country || country.length > 120) {
+    response.statusCode = 400;
+    return response.end(JSON.stringify({ error: "Select a valid committee and country." }));
+  }
+
+  try {
+    const result = await callRegistrationBackend("sendManualConfirmation", {
+      name,
+      email,
+      committee,
+      country,
+      actor: session.username
+    });
+    response.statusCode = 200;
+    return response.end(JSON.stringify(result));
+  } catch (error) {
+    response.statusCode = error.statusCode || 502;
+    return response.end(JSON.stringify({ error: error.message }));
+  }
+};
