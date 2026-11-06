@@ -61,7 +61,7 @@ const DEFAULT_COUNTRY_MATRIX = {
   UNSC: [
     "United states of america", "United kingdom", "France", "Russian Federation",
     "China", "Iran", "Saudi Arabia", "Pakistan", "India", "Bahrain", "Egypt",
-    "Turkiye", "Japan", "Germany", "United arab emirates"
+    "Turkiye", "Japan", "Germany", "United arab emirates", "Israel"
   ],
   CCC: [
     "United States", "China", "Russia", "United kingdom", "France", "India",
