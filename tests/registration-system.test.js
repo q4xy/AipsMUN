@@ -1747,7 +1747,6 @@ test("dashboard serializes status loads and ignores stale responses", async () =
       getElementById: id => id === "refreshStatus" ? refreshStatus : id === "queueCount" ? queueCount : { textContent: "" }
     },
     renderSummary() {},
-    renderCountryMatrix() {},
     renderRegistrations(registrations) {
       renderedStatuses.push(registrations.map(registration => registration.status));
     },
@@ -1755,7 +1754,6 @@ test("dashboard serializes status loads and ignores stale responses", async () =
       context.renderSummary(data);
       context.currentRegistrations = data.registrations || [];
       context.currentCountryMatrix = data.countryMatrix || [];
-      context.renderCountryMatrix(context.currentCountryMatrix);
       context.renderRegistrations(context.currentRegistrations);
       if (Array.isArray(data.auditLog)) context.syncBackendAuditLog(data.auditLog);
     },
@@ -2037,11 +2035,13 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
 });
 
-test("country allocation table omits the Committee column", () => {
+test("dashboard removes the country allocations panel without dropping approval allocation data", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
-  assert.match(script, /\["Country", "Status", "Delegate slots"\]/);
-  assert.doesNotMatch(script, /\["Committee", "Country", "Status", "Delegate slots"\]/);
+  assert.doesNotMatch(html, /countryAllocationSection|countryMatrix(Search|Filter|View|Note)/);
+  assert.doesNotMatch(script, /function renderCountryMatrix|renderCountryMatrix\(/);
+  assert.match(script, /currentCountryMatrix = data\.countryMatrix \|\| \[\]/);
+  assert.match(script, /allocationCountryEntries = currentCountryMatrix\.flatMap/);
 });
 
 test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {
