@@ -1029,7 +1029,7 @@ test("manual slot confirmation emails an unregistered delegate with the approval
     name: "Manual Delegate",
     email: "manual@example.test",
     committee: "CCC",
-    country: "Israel",
+    country: "India",
     actor: "Secretariat Administrator"
   });
 
@@ -1039,7 +1039,8 @@ test("manual slot confirmation emails an unregistered delegate with the approval
     recipient: "manual@example.test",
     name: "Manual Delegate",
     committee: "CCC",
-    country: "Israel"
+    country: "India",
+    allocationSlot: "Delegate"
   });
   assert.equal(harness.sentEmails.length, 1);
   assert.equal(harness.sentEmails[0][0], "manual@example.test");
@@ -1047,9 +1048,16 @@ test("manual slot confirmation emails an unregistered delegate with the approval
   assert.match(harness.sentEmails[0][2], /AIPS MUN 2026 \| Participation Confirmed/);
   assert.match(harness.sentEmails[0][2], /Dear Manual Delegate,/);
   assert.match(harness.sentEmails[0][2], /COMMITTEE: Continuous Crisis Committee/);
-  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: Israel/);
-  assert.match(harness.sentEmails[0][3].htmlBody, /Israel/);
-  assert.equal(harness.registrations().length, before.length);
+  assert.match(harness.sentEmails[0][2], /ALLOCATED COUNTRY: India/);
+  assert.match(harness.sentEmails[0][2], /DELEGATE SLOT: Delegate/);
+  assert.match(harness.sentEmails[0][3].htmlBody, /India/);
+  assert.equal(harness.registrations().length, before.length + 1);
+  assert.equal(harness.registrations().at(-1).status, "APPROVED");
+  assert.equal(harness.registrations().at(-1).notificationStatus, "SENT");
+  const country = harness.post("registrations", { status: "ALL" }).data.countryMatrix
+    .find(item => item.committee === "CCC").countries.find(item => item.country === "India");
+  assert.equal(country.slots[0].status, "ALLOTTED");
+  assert.equal(country.slots[0].delegateName, "Manual Delegate");
   assert.ok(harness.auditLog().some(entry =>
     entry.action === "MANUAL_DELEGATE_CONFIRMATION_SENT" &&
     /manual@example\.test/.test(entry.details)
@@ -1057,7 +1065,7 @@ test("manual slot confirmation emails an unregistered delegate with the approval
 
   const invalidCountry = harness.post("sendManualConfirmation", {
     name: "Manual Delegate",
-    email: "manual@example.test",
+    email: "invalid-country@example.test",
     committee: "UNSC",
     country: "Not a configured country",
     actor: "Secretariat Administrator"
@@ -1065,6 +1073,18 @@ test("manual slot confirmation emails an unregistered delegate with the approval
   assert.equal(invalidCountry.ok, false);
   assert.equal(invalidCountry.code, 400);
   assert.equal(harness.sentEmails.length, 1);
+
+  const failedHarness = createHarness({ emailFailure: "Mail service unavailable." });
+  const failed = failedHarness.post("sendManualConfirmation", {
+    name: "Unsent Delegate",
+    email: "unsent@example.test",
+    committee: "UNSC",
+    country: "India",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.code, 502);
+  assert.equal(failedHarness.registrations().length, 0);
 });
 
 test("manual confirmation supports IPJ and IPP without country allocation", () => {
@@ -1091,6 +1111,10 @@ test("manual confirmation supports IPJ and IPP without country allocation", () =
     );
     assert.doesNotMatch(harness.sentEmails[index][2], /ALLOCATED COUNTRY:/);
   }
+  assert.equal(harness.registrations().length, 2);
+  assert.ok(harness.registrations().every(registration =>
+    registration.status === "APPROVED" && !registration.allocatedCountry
+  ));
 
   const countryForIpj = harness.post("sendManualConfirmation", {
     name: "Manual Delegate",
@@ -1102,6 +1126,61 @@ test("manual confirmation supports IPJ and IPP without country allocation", () =
   assert.equal(countryForIpj.ok, false);
   assert.equal(countryForIpj.code, 400);
   assert.equal(harness.sentEmails.length, 2);
+});
+
+test("backfill imports successful manual confirmation audits into available slots without replacing delegates", () => {
+  const harness = createHarness();
+  harness.submitRow(2);
+  const existing = harness.registrations()[0];
+  assert.equal(harness.post("decide", {
+    id: existing.id,
+    status: "APPROVED",
+    committee: "UNSC",
+    country: "India",
+    allocationSlot: "Delegate A",
+    actor: "Admin"
+  }).ok, true);
+
+  const audit = (email, name, committee, country, row) =>
+    harness.context.recordAuditLogEntry_({
+      timestamp: `2026-10-02T10:0${row}:00.000Z`,
+      actor: "Admin",
+      action: "MANUAL_DELEGATE_CONFIRMATION_SENT",
+      details: `Manual slot confirmation sent to ${email} for ${name} (${committee}${country ? ` / ${country}` : ""}). Gmail accepted the send request; recipient delivery is not confirmed. Apps Script execution account: admin@example.test`
+    });
+  audit("one@example.test", "Delegate One", "UNSC", "India", 1);
+  audit("manual-two@example.test", "Manual Two", "UNSC", "India", 2);
+  audit("manual-photo@example.test", "Manual Photo", "IPP", "", 3);
+  audit("manual-failed@example.test", "Invalid", "UNSC", "not a country", 4);
+
+  const result = harness.post("backfillManualConfirmations", { actor: "Importer" });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data, {
+    imported: 2,
+    skippedExisting: 1,
+    skippedUnavailable: 1,
+    skippedInvalid: 0
+  });
+  const registrations = harness.registrations();
+  assert.equal(registrations.length, 3);
+  assert.equal(registrations[0].id, existing.id);
+  assert.equal(registrations[0].allocatedCountry, "India");
+  const imported = registrations.find(registration =>
+    registration.responses["Email Address"] === "manual-two@example.test"
+  );
+  assert.equal(imported.status, "APPROVED");
+  assert.equal(imported.allocatedCountry, "India");
+  assert.equal(imported.allocationSlot, "Delegate B");
+  assert.equal(imported.notificationStatus, "SENT");
+  assert.equal(harness.post("registrations", { status: "ALL" }).data.countryMatrix
+    .find(item => item.committee === "UNSC").countries
+    .find(country => country.country === "India").slots[1].delegateName, "Manual Two");
+
+  const repeated = harness.post("backfillManualConfirmations", { actor: "Importer" });
+  assert.equal(repeated.ok, true);
+  assert.equal(repeated.data.imported, 0);
+  assert.equal(repeated.data.skippedExisting, 3);
+  assert.equal(harness.registrations().length, 3);
 });
 
 test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
@@ -2030,8 +2109,12 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /countrySelect\.required = requiresCountry/);
   assert.match(script, /countrySelect\.disabled = true/);
   assert.match(script, /country: requiresCountry \? countrySelect\.value : ""/);
-  assert.match(script, /currentCountryMatrix\.flatMap\(item =>\s*item\.countries\.map\(country => country\.country\)/);
+  assert.match(script, /currentCountryMatrix\s*\.find\(item => item\.committee === committeeSelect\.value\)/);
+  assert.match(script, /\.countries\.map\(country => country\.country\)/);
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
+  assert.match(script, /backfillManualConfirmationsButton\.addEventListener\("click"/);
+  assert.match(script, /body: JSON\.stringify\(\{ action: "backfill" \}\)/);
+  assert.match(html, /IMPORT PAST MANUAL CONFIRMATIONS/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
 });
 

@@ -72,9 +72,15 @@ included in this repository.
    and approval email content; the original Form Responses data remains
    unchanged.
    The dashboard also provides **MANUALLY SEND TO UNREGISTERED DELEGATES**.
-   This authenticated action requires a delegate name, email, committee, and
-   country, sends the standard slot-confirmation email immediately, and records
-   the send attempt in the audit log without creating a registration.
+   This authenticated action requires a delegate name, email, and committee.
+   Country-allocation committees also require a country from that committee's
+   list; the next available slot is assigned automatically. The email is sent
+   with that allocation, and a sent confirmation is recorded as an approved
+   registration. IPJ and IPP confirmations do not use country slots.
+   **IMPORT PAST MANUAL CONFIRMATIONS** imports earlier successful sends from
+   the audit log using the first available country slot. Existing registrations
+   are not overwritten; entries whose delegate already has a registration or
+   whose committee/country has no available capacity are skipped and counted.
 9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only
