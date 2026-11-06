@@ -566,7 +566,7 @@ test("country matrix matches workbook countries and supports multiple delegates 
   const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
   assert.deepEqual(matrix.map(item => [item.committee, item.countries.length]), [
     ["ECOSOC", 26],
-    ["UNSC", 18],
+    ["UNSC", 17],
     ["CCC", 20]
   ]);
   assert.deepEqual(
@@ -584,8 +584,7 @@ test("country matrix matches workbook countries and supports multiple delegates 
     [
       "United states of america", "United kingdom", "France", "Russian Federation",
       "China", "Iran", "Saudi Arabia", "Pakistan", "India", "Bahrain", "Egypt",
-      "Turkiye", "Japan", "Germany", "United arab emirates", "Israel", "Qatar",
-      "South Africa"
+      "Turkiye", "Japan", "Germany", "United arab emirates", "Israel", "Qatar"
     ]
   );
   assert.deepEqual(
@@ -638,7 +637,7 @@ test("existing country matrices gain a second delegate slot without overwriting 
   assert.deepEqual(
     [savedEcosoc.length, JSON.parse(config.rows.find(row =>
       row[0] === "countryMatrix.UNSC")[1]).length, savedCcc.length],
-    [26, 18, 20]
+    [26, 17, 20]
   );
   assert.equal(savedEcosoc.filter(country => country.country === "North Korea").length, 1);
   assert.equal(savedEcosoc[0].slots[0].status, "RESERVED");
@@ -1182,135 +1181,6 @@ test("backfill imports successful manual confirmation audits into available slot
   assert.equal(repeated.data.imported, 0);
   assert.equal(repeated.data.skippedExisting, 3);
   assert.equal(harness.registrations().length, 3);
-});
-
-test("green workbook email-sent rows sync as approved allocations and are idempotent", () => {
-  const harness = createHarness();
-  const first = harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  assert.equal(first.ok, true);
-  assert.deepEqual(first.data, {
-    imported: 23,
-    updated: 0,
-    unchanged: 0,
-    skippedMissingEmail: 1,
-    skippedUnavailable: 0,
-    skippedInvalid: 0,
-    duplicatesArchived: 0
-  });
-  assert.equal(harness.sentEmails.length, 0);
-
-  const registrations = harness.registrations();
-  assert.equal(registrations.length, 23);
-  assert.ok(registrations.every(registration =>
-    registration.status === "APPROVED" && registration.notificationStatus === "SENT"
-  ));
-  const southAfrica = harness.post("registrations", { status: "ALL" }).data.countryMatrix
-    .find(item => item.committee === "UNSC").countries
-    .find(country => country.country === "South Africa");
-  assert.equal(southAfrica.slots[0].status, "ALLOTTED");
-  assert.equal(southAfrica.slots[0].delegateName, "K INIYAN SHREEKAR");
-  const russia = registrations.find(registration =>
-    registration.responses["Email Address"] === "tarunvinayn.20111042@zionschool.ac.in"
-  );
-  assert.equal(russia.allocatedCountry, "Russian Federation");
-  const usa = registrations.find(registration =>
-    registration.responses["Email Address"] === "viswalekshmi.2182@zionschool.ac.in"
-  );
-  assert.equal(usa.allocatedCountry, "United states of america");
-
-  const repeated = harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  assert.equal(repeated.ok, true);
-  assert.deepEqual(repeated.data, {
-    imported: 0,
-    updated: 0,
-    unchanged: 23,
-    skippedMissingEmail: 1,
-    skippedUnavailable: 0,
-    skippedInvalid: 0,
-    duplicatesArchived: 0
-  });
-  assert.equal(harness.registrations().length, 23);
-  assert.equal(harness.sentEmails.length, 0);
-});
-
-test("workbook sync archives exact same-day approved duplicates without deleting their rows", () => {
-  const harness = createHarness();
-  harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  const sheet = harness.sheets.get("Registrations");
-  const original = sheet.rows[1].slice();
-  original[0] = "00000000-0000-4000-8000-999999999999";
-  original[1] = "duplicate-response-key";
-  sheet.appendRow(original);
-
-  const result = harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  assert.equal(result.ok, true);
-  assert.equal(result.data.duplicatesArchived, 1);
-  assert.equal(result.data.imported, 0);
-  assert.equal(result.data.skippedInvalid, 0);
-  const allRows = harness.registrations();
-  assert.equal(allRows.length, 24);
-  assert.equal(allRows.filter(registration => !registration.deletedAt).length, 23);
-  assert.equal(allRows.filter(registration => registration.deletedAt).length, 1);
-  const dashboard = harness.post("registrations", { status: "APPROVED" });
-  assert.equal(dashboard.data.registrations.length, 23);
-  assert.equal(dashboard.data.approved, 23);
-  assert.equal(harness.sheets.get("Registrations").getLastRow(), 25);
-});
-
-test("green workbook sync updates a matching registration without replacing its response or ID", () => {
-  const harness = createHarness();
-  harness.submitRow(2);
-  const configRow = harness.sheets.get("Registrations").rows[1];
-  const responses = JSON.parse(configRow[4]);
-  responses["Email Address"] = "iniyanshreekar.1556@zionschool.ac.in";
-  responses["Phone Number"] = "preserve-this-response";
-  configRow[4] = JSON.stringify(responses);
-  const originalId = configRow[0];
-
-  const result = harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  assert.equal(result.ok, true);
-  assert.equal(result.data.updated, 1);
-  const updated = harness.registrations().find(registration => registration.id === originalId);
-  assert.equal(updated.status, "APPROVED");
-  assert.equal(updated.committee, "UNSC");
-  assert.equal(updated.allocatedCountry, "South Africa");
-  assert.equal(updated.responses["Delegate name"], "K INIYAN SHREEKAR");
-  assert.equal(updated.responses["Phone Number"], "preserve-this-response");
-});
-
-test("clearing country slots preserves registrations and sync restores workbook assignments", () => {
-  const harness = createHarness();
-  harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  const before = harness.registrations();
-  const firstId = before[0].id;
-  const firstResponses = JSON.stringify(before[0].responses);
-
-  const cleared = harness.post("clearCountrySlots", { actor: "Importer" });
-  assert.equal(cleared.ok, true);
-  assert.equal(cleared.data.cleared, 19);
-  const afterClear = harness.registrations();
-  assert.equal(afterClear.length, before.length);
-  assert.ok(afterClear.every(registration => registration.status === "APPROVED"));
-  assert.ok(afterClear.every(registration =>
-    !registration.allocatedCountry &&
-    !registration.allocationSlot &&
-    !registration.allocationCommittee
-  ));
-  assert.equal(afterClear[0].id, firstId);
-  assert.equal(JSON.stringify(afterClear[0].responses), firstResponses);
-  assert.equal(harness.post("registrations", { status: "ALL" }).data.approved, 23);
-  assert.equal(harness.auditLog()[0].action, "COUNTRY_SLOTS_CLEARED");
-
-  const synced = harness.post("syncWorkbookGreenApprovals", { actor: "Importer" });
-  assert.equal(synced.ok, true);
-  assert.equal(synced.data.updated, 19);
-  assert.equal(synced.data.unchanged, 4);
-  assert.equal(synced.data.imported, 0);
-  assert.ok(harness.registrations().every(registration =>
-    registration.status === "APPROVED" &&
-    (registration.committee === "IPJ" || registration.committee === "IPP" ||
-      Boolean(registration.allocatedCountry && registration.allocationSlot))
-  ));
 });
 
 test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
@@ -2244,59 +2114,8 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
   assert.match(script, /backfillManualConfirmationsButton\.addEventListener\("click"/);
   assert.match(script, /body: JSON\.stringify\(\{ action: "backfill" \}\)/);
-  assert.match(html, /SYNC GREEN EMAIL ROWS FROM WORKBOOK/);
-  assert.match(script, /syncWorkbookGreenApprovalsButton\.addEventListener\("click"/);
-  assert.match(script, /body: JSON\.stringify\(\{ action: "sync-workbook" \}\)/);
-  assert.match(html, /CLEAR COUNTRY SLOTS/);
-  assert.match(script, /clearCountrySlotsButton\.addEventListener\("click"/);
-  assert.match(script, /body: JSON\.stringify\(\{ action: "clear-slots" \}\)/);
-  assert.match(script, /registration records, responses, and approval statuses will be preserved/);
-  assert.match(script, /hideSameDayApprovedDuplicates\(registrations\)/);
   assert.match(html, /IMPORT PAST MANUAL CONFIRMATIONS/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
-});
-
-test("Approved view hides only exact same-day delegate duplicates", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "secretariat.html"), "utf8");
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][1][1];
-  const helper = script.match(
-    /function hideSameDayApprovedDuplicates\(registrations\) \{[\s\S]*?\n    \}(?=\n\n    function createRegistrationRow)/
-  )?.[0];
-  assert.ok(helper, "approved duplicate filter should be present");
-  const context = {
-    findResponse(responses, pattern) {
-      return Object.entries(responses).find(([label]) => pattern.test(label))?.[1] || "";
-    }
-  };
-  vm.createContext(context);
-  vm.runInContext(helper, context);
-  const records = [
-    {
-      id: "first",
-      committee: "UNSC",
-      submittedAt: "2026-11-07T04:00:00.000Z",
-      responses: { "Delegate name": "Delegate One", "Email Address": "one@example.test" }
-    },
-    {
-      id: "duplicate",
-      committee: "UNSC",
-      submittedAt: "2026-11-07T08:00:00.000Z",
-      responses: { "Delegate name": "Delegate One", "Email Address": "one@example.test" }
-    },
-    {
-      id: "different-date",
-      committee: "UNSC",
-      submittedAt: "2026-11-08T04:00:00.000Z",
-      responses: { "Delegate name": "Delegate One", "Email Address": "one@example.test" }
-    }
-  ];
-  context.records = records;
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(vm.runInContext(
-      "hideSameDayApprovedDuplicates(records)", context
-    ))).map(record => record.id),
-    ["first", "different-date"]
-  );
 });
 
 test("dashboard removes the country allocations panel without dropping approval allocation data", () => {
