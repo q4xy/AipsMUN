@@ -1128,9 +1128,43 @@ test("manual confirmation supports IPJ and IPP without country allocation", () =
   assert.equal(harness.sentEmails.length, 2);
 });
 
-test("backfill imports successful manual confirmation audits into available slots without replacing delegates", () => {
+test("Google Form submissions do not duplicate or unapprove a manually confirmed delegate", () => {
+  const harness = createHarness();
+  const manual = harness.post("sendManualConfirmation", {
+    name: "Manual Delegate",
+    email: "manual@example.test",
+    committee: "UNSC",
+    country: "Qatar",
+    actor: "Admin"
+  });
+  assert.equal(manual.ok, true);
+  assert.equal(manual.data.allocationSlot, "Delegate A");
+
+  harness.formSheet.rows.push([
+    "2026-11-07 10:00",
+    "manual@example.test",
+    "ECOSOC",
+    "UNSC",
+    "Form Delegate Name"
+  ]);
+  harness.submitRow(7);
+
+  const registrations = harness.registrations();
+  assert.equal(registrations.length, 1);
+  assert.equal(registrations[0].status, "APPROVED");
+  assert.equal(registrations[0].committee, "UNSC");
+  assert.equal(registrations[0].allocatedCountry, "Qatar");
+  assert.equal(registrations[0].allocationSlot, "Delegate A");
+  const matrix = harness.post("registrations", { status: "ALL" }).data.countryMatrix;
+  assert.equal(matrix.find(item => item.committee === "UNSC")
+    .countries.find(country => country.country === "Qatar")
+    .slots[0].delegateName, "Manual Delegate");
+});
+
+test("manual confirmation sync updates registrations and slots from successful send audits", () => {
   const harness = createHarness();
   harness.submitRow(2);
+  harness.submitRow(3);
   const existing = harness.registrations()[0];
   assert.equal(harness.post("decide", {
     id: existing.id,
@@ -1149,22 +1183,30 @@ test("backfill imports successful manual confirmation audits into available slot
       details: `Manual slot confirmation sent to ${email} for ${name} (${committee}${country ? ` / ${country}` : ""}). Gmail accepted the send request; recipient delivery is not confirmed. Apps Script execution account: admin@example.test`
     });
   audit("one@example.test", "Delegate One", "UNSC", "India", 1);
-  audit("manual-two@example.test", "Manual Two", "UNSC", "India", 2);
+  audit("two@example.test", "Delegate Two", "UNSC", "France", 2);
+  audit("manual-two@example.test", "Manual Two", "UNSC", "India", 3);
   audit("manual-photo@example.test", "Manual Photo", "IPP", "", 3);
   audit("manual-failed@example.test", "Invalid", "UNSC", "not a country", 4);
 
-  const result = harness.post("backfillManualConfirmations", { actor: "Importer" });
+  const result = harness.post("syncManualConfirmations", { actor: "Importer" });
   assert.equal(result.ok, true);
   assert.deepEqual(result.data, {
-    imported: 2,
+    created: 2,
+    updatedExisting: 1,
     skippedExisting: 1,
+    skippedConflict: 0,
     skippedUnavailable: 1,
     skippedInvalid: 0
   });
   const registrations = harness.registrations();
-  assert.equal(registrations.length, 3);
+  assert.equal(registrations.length, 4);
   assert.equal(registrations[0].id, existing.id);
   assert.equal(registrations[0].allocatedCountry, "India");
+  const updated = registrations.find(registration => registration.id === harness.registrations()[1].id);
+  assert.equal(updated.responses["Delegate name"], "Delegate Two");
+  assert.equal(updated.status, "APPROVED");
+  assert.equal(updated.allocatedCountry, "France");
+  assert.equal(updated.allocationSlot, "Delegate A");
   const imported = registrations.find(registration =>
     registration.responses["Email Address"] === "manual-two@example.test"
   );
@@ -1176,11 +1218,13 @@ test("backfill imports successful manual confirmation audits into available slot
     .find(item => item.committee === "UNSC").countries
     .find(country => country.country === "India").slots[1].delegateName, "Manual Two");
 
-  const repeated = harness.post("backfillManualConfirmations", { actor: "Importer" });
+  const repeated = harness.post("syncManualConfirmations", { actor: "Importer" });
   assert.equal(repeated.ok, true);
-  assert.equal(repeated.data.imported, 0);
-  assert.equal(repeated.data.skippedExisting, 3);
-  assert.equal(harness.registrations().length, 3);
+  assert.equal(repeated.data.created, 0);
+  assert.equal(repeated.data.updatedExisting, 0);
+  assert.equal(repeated.data.skippedExisting, 4);
+  assert.equal(repeated.data.skippedUnavailable, 1);
+  assert.equal(harness.registrations().length, 4);
 });
 
 test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
@@ -2112,9 +2156,10 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /currentCountryMatrix\s*\.find\(item => item\.committee === committeeSelect\.value\)/);
   assert.match(script, /\.countries\.map\(country => country\.country\)/);
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
-  assert.match(script, /backfillManualConfirmationsButton\.addEventListener\("click"/);
-  assert.match(script, /body: JSON\.stringify\(\{ action: "backfill" \}\)/);
-  assert.match(html, /IMPORT PAST MANUAL CONFIRMATIONS/);
+  assert.match(script, /syncManualConfirmationsButton\.addEventListener\("click"/);
+  assert.match(script, /body: JSON\.stringify\(\{ action: "sync" \}\)/);
+  assert.match(html, /SYNC MANUAL CONFIRMATIONS/);
+  assert.doesNotMatch(html, /IMPORT PAST MANUAL CONFIRMATIONS/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);
 });
 

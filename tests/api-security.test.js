@@ -548,15 +548,15 @@ test("manual confirmation API authenticates, validates, and submits the manual e
     }, countryForIpj);
     assert.equal(countryForIpj.statusCode, 400);
 
-    const backfill = createResponse();
+    const sync = createResponse();
     await manualConfirmation({
       method: "POST",
       headers,
-      body: { action: "backfill" }
-    }, backfill);
-    assert.equal(backfill.statusCode, 200);
+      body: { action: "sync" }
+    }, sync);
+    assert.equal(sync.statusCode, 200);
     assert.deepEqual(backendCalls.at(-1), {
-      action: "backfillManualConfirmations",
+      action: "syncManualConfirmations",
       actor: "Secretariat Administrator",
       token: "test-only-backend-token"
     });

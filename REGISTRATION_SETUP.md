@@ -77,10 +77,12 @@ included in this repository.
    list; the next available slot is assigned automatically. The email is sent
    with that allocation, and a sent confirmation is recorded as an approved
    registration. IPJ and IPP confirmations do not use country slots.
-   **IMPORT PAST MANUAL CONFIRMATIONS** imports earlier successful sends from
-   the audit log using the first available country slot. Existing registrations
-   are not overwritten; entries whose delegate already has a registration or
-   whose committee/country has no available capacity are skipped and counted.
+   **SYNC MANUAL CONFIRMATIONS** reconciles successful manual-send audit
+   records with registrations. It is safe to repeat: existing matching
+   approvals are left unchanged, while a matching pending registration is
+   approved without replacing its form responses. Missing registrations are
+   added to the approved list and their committee slots are allocated. The
+   dashboard refreshes the approved section and slot counts after sync.
 9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
    are calculated as capacity minus approved registrations. The Secretariat
    dashboard has no slot reset controls. **Remove Registration** archives only

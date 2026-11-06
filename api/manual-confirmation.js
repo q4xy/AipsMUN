@@ -33,9 +33,9 @@ module.exports = async function manualConfirmation(request, response) {
     return response.end(JSON.stringify({ error: "A request body is required." }));
   }
 
-  if (body.action === "backfill") {
+  if (body.action === "sync") {
     try {
-      const result = await callRegistrationBackend("backfillManualConfirmations", {
+      const result = await callRegistrationBackend("syncManualConfirmations", {
         actor: session.username
       });
       response.statusCode = 200;

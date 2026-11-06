@@ -302,7 +302,8 @@ function verifyRegistrationSync_() {
       const responseKey = responseKeyForRow_(source, response);
       const fingerprint = responseFingerprint_(response);
       if (!knownResponses.keys.has(responseKey) &&
-          !knownResponses.fingerprints.has(fingerprint)) pendingImportCount += 1;
+          !knownResponses.fingerprints.has(fingerprint) &&
+          !knownResponses.emails.has(responseEmail_(response))) pendingImportCount += 1;
     });
   }
   const result = {
@@ -389,7 +390,8 @@ function inspectRegistrationSync_() {
         totalSourceResponses += 1;
         const response = responseFromRow_(headers, sourceValues);
         const fingerprint = responseFingerprint_(response);
-        if (!knownResponses.fingerprints.has(fingerprint)) missingRegistrations += 1;
+        if (!knownResponses.fingerprints.has(fingerprint) &&
+            !knownResponses.emails.has(responseEmail_(response))) missingRegistrations += 1;
       });
     }
   }
@@ -676,8 +678,8 @@ function dispatchRequest_(request) {
       return decideRegistration_(request);
     case "sendManualConfirmation":
       return sendManualConfirmation_(request);
-    case "backfillManualConfirmations":
-      return backfillManualConfirmations_(request);
+    case "syncManualConfirmations":
+      return syncManualConfirmations_(request);
     case "retryNotification":
       return retryDecisionNotification_(request);
     case "removeRegistration":
@@ -876,7 +878,7 @@ function appendManualConfirmationRegistration_(sheet, registration, timestamp) {
   }));
 }
 
-function backfillManualConfirmations_(request) {
+function syncManualConfirmations_(request) {
   const actor = String(request.actor || "").trim();
   if (!actor || actor.length > 120) {
     throw backendError_(400, "Invalid administrator identity.");
@@ -884,7 +886,14 @@ function backfillManualConfirmations_(request) {
   const spreadsheet = SpreadsheetApp.getActive();
   const auditSheet = spreadsheet.getSheetByName("AuditLog");
   if (!auditSheet || auditSheet.getLastRow() < 2) {
-    return { imported: 0, skippedExisting: 0, skippedUnavailable: 0, skippedInvalid: 0 };
+    return {
+      created: 0,
+      updatedExisting: 0,
+      skippedExisting: 0,
+      skippedConflict: 0,
+      skippedUnavailable: 0,
+      skippedInvalid: 0
+    };
   }
 
   const sheet = spreadsheet.getSheetByName("Registrations");
@@ -892,7 +901,14 @@ function backfillManualConfirmations_(request) {
   const auditRows = auditSheet.getRange(
     2, 1, auditSheet.getLastRow() - 1, AUDIT_HEADERS.length
   ).getValues();
-  const summary = { imported: 0, skippedExisting: 0, skippedUnavailable: 0, skippedInvalid: 0 };
+  const summary = {
+    created: 0,
+    updatedExisting: 0,
+    skippedExisting: 0,
+    skippedConflict: 0,
+    skippedUnavailable: 0,
+    skippedInvalid: 0
+  };
 
   auditRows.forEach(function (row, index) {
     if (String(row[2] || "") !== "MANUAL_DELEGATE_CONFIRMATION_SENT") return;
@@ -901,10 +917,37 @@ function backfillManualConfirmations_(request) {
       summary.skippedInvalid += 1;
       return;
     }
-    if (registrations.some(function (registration) {
-      return registeredEmail_(registration).toLowerCase() === parsed.email.toLowerCase();
-    })) {
-      summary.skippedExisting += 1;
+    const existingIndex = registrations.findIndex(function (registration) {
+      return !registration.deletedAt &&
+        registeredEmail_(registration).toLowerCase() === parsed.email.toLowerCase();
+    });
+    const existing = existingIndex < 0 ? null : registrations[existingIndex];
+    if (existing && existing.status === "APPROVED") {
+      const sameAllocation = existing.committee === parsed.committee &&
+        (COUNTRY_MATRIX_COMMITTEES.includes(parsed.committee)
+          ? existing.allocatedCountry === parsed.country &&
+            (existing.allocationCommittee || existing.committee) === parsed.committee
+          : !parsed.country);
+      if (sameAllocation) {
+        if (existing.notificationStatus === "SENT") {
+          summary.skippedExisting += 1;
+        } else {
+          existing.notificationStatus = "SENT";
+          existing.notificationAt = timestampString_(row[0]) || new Date().toISOString();
+          existing.notificationError = "";
+          const values = sheet.getRange(
+            existingIndex + 2, 1, 1, REGISTRATION_HEADERS.length
+          ).getValues()[0];
+          values[13] = existing.notificationStatus;
+          values[14] = existing.notificationAt;
+          values[15] = "";
+          sheet.getRange(existingIndex + 2, 1, 1, REGISTRATION_HEADERS.length)
+            .setValues([values]);
+          summary.updatedExisting += 1;
+        }
+      } else {
+        summary.skippedConflict += 1;
+      }
       return;
     }
 
@@ -912,7 +955,8 @@ function backfillManualConfirmations_(request) {
     if (registrations.filter(function (registration) {
       return !registration.deletedAt &&
         registration.status === "APPROVED" &&
-        registration.committee === parsed.committee;
+        registration.committee === parsed.committee &&
+        registration !== existing;
     }).length >= getCapacities_()[parsed.committee]) {
       summary.skippedUnavailable += 1;
       return;
@@ -936,19 +980,12 @@ function backfillManualConfirmations_(request) {
     }
 
     const timestamp = timestampString_(row[0]) || new Date().toISOString();
-    const registration = {
-      id: Utilities.getUuid(),
-      responseKey: "manual-confirmation-audit:" + (index + 2),
-      submittedAt: timestamp,
-      committee: parsed.committee,
-      responses: { "Email Address": parsed.email, "Delegate name": parsed.name },
-      status: "APPROVED",
-      approvedAt: timestamp,
-      approvedBy: String(row[1] || actor),
-      auditTrail: [{
-        from: "MANUAL",
+    const decisionActor = String(row[1] || actor);
+    if (existing) {
+      existing.auditTrail.push({
+        from: existing.status,
         to: "APPROVED",
-        actor: String(row[1] || actor),
+        actor: decisionActor,
         at: timestamp,
         committee: parsed.committee,
         ...(usesCountryAllocation ? {
@@ -956,50 +993,81 @@ function backfillManualConfirmations_(request) {
           allocationSlot: allocationSlot,
           allocationCommittee: parsed.committee
         } : {})
-      }],
-      notificationStatus: "SENT",
-      notificationAt: timestamp,
-      notificationError: "",
-      allocatedCountry: usesCountryAllocation ? parsed.country : "",
-      allocationSlot: allocationSlot,
-      allocationCommittee: usesCountryAllocation ? parsed.committee : ""
-    };
-    const values = {
-      id: registration.id,
-      responseKey: registration.responseKey,
-      submittedAt: registration.submittedAt,
-      committee: registration.committee,
-      responseJson: JSON.stringify(registration.responses),
-      status: registration.status,
-      approvedAt: registration.approvedAt,
-      approvedBy: registration.approvedBy,
-      auditTrail: JSON.stringify(registration.auditTrail),
-      notificationStatus: registration.notificationStatus,
-      notificationAt: registration.notificationAt,
-      notificationError: registration.notificationError,
-      allocatedCountry: registration.allocatedCountry,
-      allocationSlot: registration.allocationSlot,
-      allocationCommittee: registration.allocationCommittee
-    };
-    sheet.appendRow(REGISTRATION_HEADERS.map(function (header) {
-      return Object.prototype.hasOwnProperty.call(values, header) ? values[header] : "";
-    }));
-    registrations.push(registration);
-    summary.imported += 1;
+      });
+      existing.committee = parsed.committee;
+      existing.status = "APPROVED";
+      existing.approvedAt = timestamp;
+      existing.approvedBy = decisionActor;
+      existing.notificationStatus = "SENT";
+      existing.notificationAt = timestamp;
+      existing.notificationError = "";
+      existing.allocatedCountry = usesCountryAllocation ? parsed.country : "";
+      existing.allocationSlot = allocationSlot;
+      existing.allocationCommittee = usesCountryAllocation ? parsed.committee : "";
+      const values = sheet.getRange(
+        existingIndex + 2, 1, 1, REGISTRATION_HEADERS.length
+      ).getValues()[0];
+      values[3] = existing.committee;
+      values[5] = existing.status;
+      values[6] = existing.approvedAt;
+      values[7] = existing.approvedBy;
+      values[10] = JSON.stringify(existing.auditTrail);
+      values[13] = existing.notificationStatus;
+      values[14] = existing.notificationAt;
+      values[15] = existing.notificationError;
+      values[16] = existing.allocatedCountry;
+      values[17] = existing.allocationSlot;
+      values[18] = existing.allocationCommittee;
+      sheet.getRange(existingIndex + 2, 1, 1, REGISTRATION_HEADERS.length)
+        .setValues([values]);
+      summary.updatedExisting += 1;
+    } else {
+      const registration = {
+        id: Utilities.getUuid(),
+        responseKey: "manual-confirmation-audit:" + (index + 2),
+        submittedAt: timestamp,
+        committee: parsed.committee,
+        responses: { "Email Address": parsed.email, "Delegate name": parsed.name },
+        status: "APPROVED",
+        approvedAt: timestamp,
+        approvedBy: decisionActor,
+        auditTrail: [{
+          from: "MANUAL",
+          to: "APPROVED",
+          actor: decisionActor,
+          at: timestamp,
+          committee: parsed.committee,
+          ...(usesCountryAllocation ? {
+            country: parsed.country,
+            allocationSlot: allocationSlot,
+            allocationCommittee: parsed.committee
+          } : {})
+        }],
+        notificationStatus: "SENT",
+        notificationAt: timestamp,
+        notificationError: "",
+        allocatedCountry: usesCountryAllocation ? parsed.country : "",
+        allocationSlot: allocationSlot,
+        allocationCommittee: usesCountryAllocation ? parsed.committee : ""
+      };
+      appendManualConfirmationRegistration_(sheet, registration, timestamp);
+      registrations.push(registration);
+      summary.created += 1;
+    }
   });
 
   recordAuditLogEntry_({
     actor: actor,
-    action: "MANUAL_CONFIRMATIONS_BACKFILLED",
-    details: "Imported " + summary.imported +
-      " past successful manual confirmations into approved registrations; skipped " +
+    action: "MANUAL_CONFIRMATIONS_SYNCED",
+    details: "Created " + summary.created + " and updated " +
+      summary.updatedExisting + " registrations from successful manual confirmations; skipped " +
       summary.skippedExisting + " existing delegates, " +
+      summary.skippedConflict + " conflicting approved allocations, " +
       summary.skippedUnavailable + " without an available country slot, and " +
-      summary.skippedInvalid + " invalid audit entries."
+      summary.skippedInvalid + " unreadable audit entries."
   });
   return summary;
 }
-
 function parseManualConfirmationAudit_(details) {
   const match = details.match(
     /^Manual slot confirmation sent to ([^\s]+) for (.+) \((UNSC|ECOSOC|CCC|IPJ|IPP)(?: \/ ([^)]+))?\)\. Gmail accepted the send request; recipient delivery is not confirmed\./
@@ -1903,6 +1971,14 @@ function buildImportedRegistrationRow_(
       headers: Object.keys(response)
     };
   }
+  const email = responseEmail_(response);
+  if (email && knownResponses.emails.has(email)) {
+    return {
+      row: null,
+      skipReason: "duplicate_email",
+      headers: Object.keys(response)
+    };
+  }
   const submittedAt = Object.keys(response).find(function (key) {
     return /timestamp|submitted at|submission time/i.test(key);
   });
@@ -1938,7 +2014,15 @@ function buildImportedRegistrationRow_(
   });
   knownResponses.keys.add(responseKey);
   knownResponses.fingerprints.add(fingerprint);
+  if (email) knownResponses.emails.add(email);
   return { row: row, skipReason: "", headers: Object.keys(response) };
+}
+
+function responseEmail_(responses) {
+  const entry = Object.entries(responses || {}).find(function (item) {
+    return /email/i.test(item[0]);
+  });
+  return entry ? String(entry[1] || "").trim().toLowerCase() : "";
 }
 
 function responseFromRow_(headers, values) {
@@ -1984,7 +2068,12 @@ function formResponseSheet_(spreadsheet) {
 function readKnownResponses_() {
   const sheet = SpreadsheetApp.getActive().getSheetByName("Registrations");
   const lastRow = sheet.getLastRow();
-  const knownResponses = { keys: new Set(), fingerprints: new Set(), registrationCount: 0 };
+  const knownResponses = {
+    keys: new Set(),
+    fingerprints: new Set(),
+    emails: new Set(),
+    registrationCount: 0
+  };
   if (lastRow < 2) return knownResponses;
   const lastColumn = sheet.getLastColumn();
   const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
@@ -2008,6 +2097,8 @@ function readKnownResponses_() {
       if (response && typeof response === "object" && !Array.isArray(response) &&
           Object.keys(response).length) {
         knownResponses.fingerprints.add(responseFingerprint_(response));
+        const email = responseEmail_(response);
+        if (email) knownResponses.emails.add(email);
       }
     } catch (error) {
       throw new Error("Stored registration response data is invalid; synchronization was stopped.");
