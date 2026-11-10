@@ -557,15 +557,15 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
     assert.ok(approvedAfterDecision.approvedAt);
     assert.equal(approvedAfterDecision.responses["Essay Answer"], "Detailed policy paper response 1");
 
-    const fullCommittee = await postDecision(rejectedRegistration.id, {
+    const additionalApproval = await postDecision(rejectedRegistration.id, {
       status: "APPROVED",
       committee: "UNSC",
       country: "United kingdom",
       allocationSlot: "Delegate A",
       notificationRecipient: "two@example.test"
     });
-    assert.equal(fullCommittee.statusCode, 409);
-    assert.match(JSON.parse(fullCommittee.body).error, /full/i);
+    assert.equal(additionalApproval.statusCode, 200);
+    assert.equal(JSON.parse(additionalApproval.body).registration.status, "APPROVED");
 
     const rejected = await postDecision(rejectedRegistration.id, { status: "REJECTED" });
     assert.equal(rejected.statusCode, 200);
@@ -575,8 +575,8 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
     ).rejectedAt);
     assert.ok(harness.auditLog().some(entry => entry.action === "REJECT_REGISTRATION"));
     assert.equal(JSON.parse(rejected.body).registration.notificationStatus, "SENT");
-    assert.equal(harness.sentEmails.length, 2);
-    assert.equal(harness.sentEmails[1][0], "two@example.test");
+    assert.equal(harness.sentEmails.length, 3);
+    assert.equal(harness.sentEmails[2][0], "two@example.test");
 
     const unauthorizedDetails = createResponse();
     await committeeDetailsHandler({
@@ -627,7 +627,7 @@ test("authenticated dashboard APIs execute decisions, details, and removal in Ap
     assert.equal(publicAvailability.headers["cache-control"], "no-store");
     const committees = JSON.parse(publicAvailability.body);
     assert.equal(committees.find(committee => committee.committee === "UNSC").approved, 1);
-    assert.equal(committees.find(committee => committee.committee === "UNSC").available, 0);
+    assert.equal(committees.find(committee => committee.committee === "UNSC").available, 19);
     assert.equal("displayedApproved" in committees[0], false);
     const detailsAfterDecisions = createResponse();
     await committeeDetailsHandler({

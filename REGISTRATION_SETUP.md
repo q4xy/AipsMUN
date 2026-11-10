@@ -53,8 +53,8 @@ included in this repository.
    The existing response must also retain distinguishable first and second
    committee-preference fields. The approval dashboard lists every configured
    committee, marks the submitted preferences, and allows any configured
-   committee to be assigned. Apps Script validates the selected committee,
-   capacity, and (where applicable) country allocation, then stores the
+   committee to be assigned. Apps Script validates the selected committee
+   and (where applicable) country allocation, then stores the
    normalized committee code in the existing `committee` registration field.
    The selected committee is included in automated notifications and manual
    Gmail drafts.
@@ -73,19 +73,26 @@ included in this repository.
    unchanged.
    The dashboard also provides **MANUALLY SEND TO UNREGISTERED DELEGATES**.
    This authenticated action requires a delegate name, email, and committee.
-   Country-allocation committees also require a country from that committee's
-   list; the next available slot is assigned automatically. The email is sent
-   with that allocation, and a sent confirmation is recorded as an approved
-   registration. IPJ and IPP confirmations do not use country slots.
+   For country-allocation committees, enter a country name instead of choosing
+   from a list. A free country slot is assigned when available; if the country
+   is unlisted or full, the manual send uses a `Manual override` slot. This
+   override is limited to manual confirmations; ordinary approvals still
+   require an available country-matrix slot. The email is sent with the
+   allocation, and a sent confirmation is recorded as an approved registration.
+   IPJ and IPP confirmations do not use country slots.
    **SYNC MANUAL CONFIRMATIONS** reconciles successful manual-send audit
    records with registrations. It is safe to repeat: existing matching
    approvals are left unchanged, while a matching pending registration is
    approved without replacing its form responses. Missing registrations are
-   added to the approved list and their committee slots are allocated. The
-   dashboard refreshes the approved section and slot counts after sync.
-9. The configured capacities start at 20, 20, 20, 6, and 6; available slots
-   are calculated as capacity minus approved registrations. The Secretariat
-   dashboard has no slot reset controls. **Remove Registration** archives only
+   added to the approved list; manual confirmations can use a `Manual override`
+   slot when a country is full or unlisted. The dashboard refreshes the
+   approved section and slot counts after sync.
+9. Public availability and the Secretariat dashboard display a 20-slot
+   reference for every committee. This is display-only: approvals and manual
+   confirmations are not capped by committee totals. Country-matrix slots
+   remain enforced for ordinary approvals, while manual confirmations can
+   override a full or unlisted country. The Secretariat dashboard has no slot
+   reset controls. **Remove Registration** archives only
    the selected registration from active Secretariat views using deletion
    metadata in the `Registrations` sheet. The original form response tab,
    UUID, response data, and decision are retained, and the response key
@@ -94,9 +101,9 @@ included in this repository.
    come from the authenticated `/api/committee-details` route. Restrict
    spreadsheet viewing and editing to the form owner and authorized Secretariat
    administrators; do not enable public or link sharing.
-   On deployment, schema initialization migrates the former default capacities
-   `capacity.UNSC = 30` and `capacity.IPJ = 10` to `20` and `6`, respectively;
-   other configured capacity values are preserved.
+   On deployment, schema initialization migrates the former default values
+   `capacity.UNSC = 30` and `capacity.IPJ = 10` to `20`. Stored capacity
+   settings are retained for compatibility; they do not limit approvals.
    The `Config` tab also stores `countryMatrix.ECOSOC`, `countryMatrix.UNSC`,
    and `countryMatrix.CCC` as JSON country/slot lists. `installRegistrationSync`
    initializes these values from the supplied workbook structure only when the
@@ -166,7 +173,7 @@ Form as a read-only reference:
    audit fields in the spreadsheet.
 4. Record approvals and rejections only through the authenticated Secretariat
    dashboard after it is restored. This preserves existing validation,
-   capacity checks, allocation locking, and audit history. If the dashboard
+allocation locking, and audit history. If the dashboard
    remains unavailable, contact the system administrator; do not approve or
    reject directly in the sheet or create a separate decision tracker.
 
@@ -227,16 +234,15 @@ returns committee aggregates only; it never includes form responses.
 ## 4. Initial state and verification
 
 The backend creates no registration rows. With no individually approved
-records, the public API reports 0 approved and all configured slots available
-for every committee. Existing form responses remain pending after import.
+records, the public API reports 0 approved and 20 display slots available for
+every committee. Existing form responses remain pending after import.
 Approval/rejection and status corrections are per-record operations; each
-operation is serialized, capacity-checked, and appended to that record’s audit
+operation is serialized and appended to that record’s audit
 trail before the update is returned. After an APPROVED or REJECTED change, the
 Apps Script sends a branded HTML notification (or creates a manual Gmail draft)
 and stores its result in the registration row. Approval is accepted only when
-the selected committee is configured and has capacity; committees using
-country allocation also require an available country and allocation slot from
-the Config matrix.
+the selected committee is configured; committees using country allocation also
+require an available country and allocation slot from the Config matrix.
 
 Before announcing registration as connected, verify a real form submission
 appears once as `PENDING`, the public endpoint contains only the five aggregate

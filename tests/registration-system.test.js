@@ -261,8 +261,8 @@ test("empty installation reports zero approved registrations and only aggregate 
       ["UNSC", "United Nations Security Council", 20, 0, 20, "OPEN", 0],
       ["ECOSOC", "Economic and Social Council", 20, 0, 20, "OPEN", 0],
       ["CCC", "Continuous Crisis Committee", 20, 0, 20, "OPEN", 0],
-      ["IPJ", "Investigative Print Journalism", 6, 0, 6, "OPEN", 0],
-      ["IPP", "International Press Photography", 6, 0, 6, "OPEN", 0]
+      ["IPJ", "Investigative Print Journalism", 20, 0, 20, "OPEN", 0],
+      ["IPP", "International Press Photography", 20, 0, 20, "OPEN", 0]
     ]
   );
   assert.deepEqual(
@@ -915,7 +915,7 @@ test("a country from another committee matrix is assigned, tracked, and emailed 
   assert.equal(manualHarness.sentEmails.length, 0);
 });
 
-test("schema upgrade migrates legacy UNSC and IPJ defaults to the current capacities", () => {
+test("schema upgrade migrates legacy capacities while availability displays 20 for all committees", () => {
   const harness = createHarness();
   const config = harness.sheets.get("Config");
   const unscCapacityRow = config.rows.findIndex(row => row[0] === "capacity.UNSC");
@@ -926,13 +926,13 @@ test("schema upgrade migrates legacy UNSC and IPJ defaults to the current capaci
   harness.context.ensureSchema_();
 
   assert.equal(config.rows[unscCapacityRow][1], 20);
-  assert.equal(config.rows[ipjCapacityRow][1], 6);
+  assert.equal(config.rows[ipjCapacityRow][1], 20);
   const availability = harness.post("availability").data;
   assert.equal(availability.find(item => item.committee === "UNSC").capacity, 20);
   assert.equal(availability.find(item => item.committee === "UNSC").available, 20);
-  assert.equal(availability.find(item => item.committee === "IPJ").capacity, 6);
-  assert.equal(availability.find(item => item.committee === "IPJ").available, 6);
-  assert.equal(availability.find(item => item.committee === "IPP").capacity, 6);
+  assert.equal(availability.find(item => item.committee === "IPJ").capacity, 20);
+  assert.equal(availability.find(item => item.committee === "IPJ").available, 20);
+  assert.equal(availability.find(item => item.committee === "IPP").capacity, 20);
 });
 
 test("legacy spreadsheet registration headers are upgraded without changing existing records", () => {
@@ -1022,7 +1022,7 @@ test("approval notification sends one premium email and persists SENT", () => {
   );
 });
 
-test("manual slot confirmation emails an unregistered delegate with the approval template", () => {
+test("manual confirmation accepts full and unlisted countries with an override slot", () => {
   const harness = createHarness();
   const before = harness.registrations();
   const result = harness.post("sendManualConfirmation", {
@@ -1063,6 +1063,27 @@ test("manual slot confirmation emails an unregistered delegate with the approval
     /manual@example\.test/.test(entry.details)
   ));
 
+  const secondDelegate = harness.post("sendManualConfirmation", {
+    name: "Second Manual Delegate",
+    email: "manual-second@example.test",
+    committee: "CCC",
+    country: "India",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(secondDelegate.ok, true);
+  assert.equal(secondDelegate.data.allocationSlot, "Delegate 2");
+
+  const overflowDelegate = harness.post("sendManualConfirmation", {
+    name: "Overflow Manual Delegate",
+    email: "manual-overflow@example.test",
+    committee: "CCC",
+    country: "India",
+    actor: "Secretariat Administrator"
+  });
+  assert.equal(overflowDelegate.ok, true);
+  assert.equal(overflowDelegate.data.allocationSlot, "Manual override");
+  assert.match(harness.sentEmails.at(-1)[2], /DELEGATE SLOT: Manual override/);
+
   const invalidCountry = harness.post("sendManualConfirmation", {
     name: "Manual Delegate",
     email: "invalid-country@example.test",
@@ -1070,9 +1091,9 @@ test("manual slot confirmation emails an unregistered delegate with the approval
     country: "Not a configured country",
     actor: "Secretariat Administrator"
   });
-  assert.equal(invalidCountry.ok, false);
-  assert.equal(invalidCountry.code, 400);
-  assert.equal(harness.sentEmails.length, 1);
+  assert.equal(invalidCountry.ok, true);
+  assert.equal(invalidCountry.data.allocationSlot, "Manual override");
+  assert.equal(harness.sentEmails.length, 4);
 
   const failedHarness = createHarness({ emailFailure: "Mail service unavailable." });
   const failed = failedHarness.post("sendManualConfirmation", {
@@ -1161,7 +1182,7 @@ test("Google Form submissions do not duplicate or unapprove a manually confirmed
     .slots[0].delegateName, "Manual Delegate");
 });
 
-test("manual confirmation sync updates registrations and slots from successful send audits", () => {
+test("manual confirmation sync imports full and unlisted country allocations", () => {
   const harness = createHarness();
   harness.submitRow(2);
   harness.submitRow(3);
@@ -1191,15 +1212,15 @@ test("manual confirmation sync updates registrations and slots from successful s
   const result = harness.post("syncManualConfirmations", { actor: "Importer" });
   assert.equal(result.ok, true);
   assert.deepEqual(result.data, {
-    created: 2,
+    created: 3,
     updatedExisting: 1,
     skippedExisting: 1,
     skippedConflict: 0,
-    skippedUnavailable: 1,
+    skippedUnavailable: 0,
     skippedInvalid: 0
   });
   const registrations = harness.registrations();
-  assert.equal(registrations.length, 4);
+  assert.equal(registrations.length, 5);
   assert.equal(registrations[0].id, existing.id);
   assert.equal(registrations[0].allocatedCountry, "India");
   const updated = registrations.find(registration => registration.id === harness.registrations()[1].id);
@@ -1217,14 +1238,19 @@ test("manual confirmation sync updates registrations and slots from successful s
   assert.equal(harness.post("registrations", { status: "ALL" }).data.countryMatrix
     .find(item => item.committee === "UNSC").countries
     .find(country => country.country === "India").slots[1].delegateName, "Manual Two");
+  const unlisted = registrations.find(registration =>
+    registration.responses["Email Address"] === "manual-failed@example.test"
+  );
+  assert.equal(unlisted.allocatedCountry, "not a country");
+  assert.equal(unlisted.allocationSlot, "Manual override");
 
   const repeated = harness.post("syncManualConfirmations", { actor: "Importer" });
   assert.equal(repeated.ok, true);
   assert.equal(repeated.data.created, 0);
   assert.equal(repeated.data.updatedExisting, 0);
-  assert.equal(repeated.data.skippedExisting, 4);
-  assert.equal(repeated.data.skippedUnavailable, 1);
-  assert.equal(harness.registrations().length, 4);
+  assert.equal(repeated.data.skippedExisting, 5);
+  assert.equal(repeated.data.skippedUnavailable, 0);
+  assert.equal(harness.registrations().length, 5);
 });
 
 test("manual approval saves the allocation, returns a populated email, and never sends automatically", () => {
@@ -1333,7 +1359,7 @@ test("manual HTML draft failure does not undo the saved approval", () => {
   ));
 });
 
-test("IPJ and IPP approvals use committee capacity without country allocations", () => {
+test("IPJ and IPP approvals are unlimited and do not use country allocations", () => {
   const harness = createHarness();
   harness.setCapacity("IPJ", 1);
   harness.setCapacity("IPP", 1);
@@ -1397,16 +1423,15 @@ test("IPJ and IPP approvals use committee capacity without country allocations",
   assert.equal(invalidAllocation.code, 400);
   assert.equal(harness.registrations()[2].status, "PENDING");
 
-  const fullCommittee = harness.post("decide", {
+  const additionalApproval = harness.post("decide", {
     id: registrations[2].id,
     status: "APPROVED",
     committee: "IPJ",
     actor: "Secretariat Administrator"
   });
-  assert.equal(fullCommittee.ok, false);
-  assert.equal(fullCommittee.code, 409);
-  assert.equal(harness.registrations()[2].status, "PENDING");
-  assert.equal(harness.sentEmails.length, 2);
+  assert.equal(additionalApproval.ok, true);
+  assert.equal(harness.registrations()[2].status, "APPROVED");
+  assert.equal(harness.sentEmails.length, 3);
 
   for (const [index, committee] of [[2, "IPJ"], [3, "IPP"]]) {
     const rejected = harness.post("decide", {
@@ -1419,7 +1444,7 @@ test("IPJ and IPP approvals use committee capacity without country allocations",
     assert.equal(rejected.data.registration.rejectedBy, "Secretariat Administrator");
     assert.ok(rejected.data.registration.rejectedAt);
     assert.equal(rejected.data.registration.notificationStatus, "SENT");
-    assert.match(harness.sentEmails[index][3].htmlBody, /REJECTED/);
+    assert.match(harness.sentEmails.at(-1)[3].htmlBody, /REJECTED/);
     assert.ok(harness.auditLog().some(entry =>
       entry.action === "REJECT_REGISTRATION" &&
       entry.details.includes(registrations[index].id)
@@ -1429,8 +1454,8 @@ test("IPJ and IPP approvals use committee capacity without country allocations",
   const availability = harness.post("availability").data;
   assert.equal(availability.find(item => item.committee === "IPJ").approved, 1);
   assert.equal(availability.find(item => item.committee === "IPP").approved, 1);
-  assert.equal(availability.find(item => item.committee === "IPJ").available, 0);
-  assert.equal(availability.find(item => item.committee === "IPP").available, 0);
+  assert.equal(availability.find(item => item.committee === "IPJ").available, 19);
+  assert.equal(availability.find(item => item.committee === "IPP").available, 19);
   assert.equal(harness.post("registrations", { status: "ALL" }).data.countryMatrix.length, 3);
   assert.deepEqual(
     harness.post("registrations", { status: "ALL" }).data.countryMatrix.map(item => item.committee),
@@ -2148,13 +2173,14 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /emailInput\.type = "text"/);
   assert.match(script, /function isValidManualEmail\(value\)/);
   assert.match(script, /committeeSelect\.required = true/);
-  assert.match(script, /countrySelect\.required = true/);
+  assert.match(script, /countryInput\.type = "text"/);
+  assert.match(script, /countryInput\.required = requiresCountry/);
   assert.match(script, /\["IPJ", "IPP"\]\.forEach\(committee =>/);
-  assert.match(script, /countrySelect\.required = requiresCountry/);
-  assert.match(script, /countrySelect\.disabled = true/);
-  assert.match(script, /country: requiresCountry \? countrySelect\.value : ""/);
-  assert.match(script, /currentCountryMatrix\s*\.find\(item => item\.committee === committeeSelect\.value\)/);
-  assert.match(script, /\.countries\.map\(country => country\.country\)/);
+  assert.match(script, /countryInput\.disabled = true/);
+  assert.match(script, /country: requiresCountry \? countryInput\.value\.trim\(\) : ""/);
+  const manualDialog = script.match(/function openManualConfirmationDialog\(\) \{([\s\S]*?)\n    \}\n\n    function isValidManualEmail/);
+  assert.ok(manualDialog);
+  assert.doesNotMatch(manualDialog[1], /countrySelect/);
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
   assert.match(script, /syncManualConfirmationsButton\.addEventListener\("click"/);
   assert.match(script, /body: JSON\.stringify\(\{ action: "sync" \}\)/);
@@ -2174,7 +2200,7 @@ test("dashboard removes the country allocations panel without dropping approval 
   assert.match(script, /allocationCountryEntries = currentCountryMatrix\.flatMap/);
 });
 
-test("form rows sync once as pending; decisions, corrections, and capacity stay consistent", async () => {
+test("form rows sync once as pending; approvals are unlimited and country slots remain exclusive", async () => {
   const harness = createHarness();
   harness.setCapacity("UNSC", 1);
   harness.setCapacity("CCC", 1);
@@ -2216,7 +2242,7 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
   assert.equal(duplicateApproval.data.unchanged, true);
   assert.equal(harness.registrations()[0].auditTrail.length, 1);
 
-  const full = harness.post("decide", {
+  const secondApproval = harness.post("decide", {
     id: unscSecond.id,
     status: "APPROVED",
     committee: "UNSC",
@@ -2224,8 +2250,8 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
     allocationSlot: "Delegate B",
     actor: "secretariat"
   });
-  assert.equal(full.ok, false);
-  assert.equal(full.code, 409);
+  assert.equal(secondApproval.ok, true);
+  assert.equal(harness.post("availability").data[0].approved, 2);
 
   const rejection = harness.post("decide", {
     id: ecosoc.id,
@@ -2243,7 +2269,7 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
   });
   assert.equal(correction.ok, true);
   assert.equal(correction.data.registration.auditTrail.length, 2);
-  assert.equal(harness.post("availability").data[0].approved, 0);
+  assert.equal(harness.post("availability").data[0].approved, 1);
 
   const simultaneousApprovals = await Promise.all([
     Promise.resolve().then(() => harness.post("decide", {
@@ -2266,10 +2292,10 @@ test("form rows sync once as pending; decisions, corrections, and capacity stay 
   assert.equal(simultaneousApprovals.filter((result) => result.ok).length, 1);
   assert.equal(simultaneousApprovals.filter((result) => result.code === 409).length, 1);
   assert.equal(harness.post("availability").data[2].approved, 1);
-  assert.equal(harness.post("availability").data[2].available, 0);
-  assert.equal(harness.post("availability").data[2].status, "FULL");
+  assert.equal(harness.post("availability").data[2].available, 19);
+  assert.equal(harness.post("availability").data[2].status, "OPEN");
   assert.ok(harness.getLockAcquisitions() >= 10);
 
   records = harness.registrations();
-  assert.equal(records.filter((record) => record.status === "APPROVED").length, 1);
+  assert.equal(records.filter((record) => record.status === "APPROVED").length, 2);
 });

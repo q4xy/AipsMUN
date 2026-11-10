@@ -31,8 +31,8 @@ const DEFAULT_CAPACITIES = {
   UNSC: 20,
   ECOSOC: 20,
   CCC: 20,
-  IPJ: 6,
-  IPP: 6
+  IPJ: 20,
+  IPP: 20
 };
 
 const COMMITTEE_NAMES = {
@@ -753,12 +753,8 @@ function sendManualConfirmation_(request) {
   if (!usesCountryAllocation && !["IPJ", "IPP"].includes(committee)) {
     throw backendError_(400, "Select a valid committee.");
   }
-  if (registrations.filter(function (registration) {
-    return !registration.deletedAt &&
-      registration.status === "APPROVED" &&
-      registration.committee === committee;
-  }).length >= getCapacities_()[committee]) {
-    throw backendError_(409, "The selected committee is full.");
+  if (usesCountryAllocation && (!country || country.length > 120)) {
+    throw backendError_(400, "Enter a country name of 1 to 120 characters.");
   }
   let allocationSlot = "";
   if (usesCountryAllocation) {
@@ -768,16 +764,10 @@ function sendManualConfirmation_(request) {
     const countryEntry = committeeMatrix && committeeMatrix.countries.find(function (entry) {
       return entry.country === country;
     });
-    if (!countryEntry) {
-      throw backendError_(400, "Select a country from the selected committee's country list.");
-    }
-    const availableSlot = countryEntry.slots.find(function (slot) {
+    const availableSlot = countryEntry && countryEntry.slots.find(function (slot) {
       return slot.status === "AVAILABLE";
     });
-    if (!availableSlot) {
-      throw backendError_(409, "No available delegate slot remains for this country.");
-    }
-    allocationSlot = availableSlot.slot;
+    allocationSlot = availableSlot ? availableSlot.slot : "Manual override";
   } else if (country) {
     throw backendError_(400, "IPJ and IPP confirmations do not use country allocations.");
   }
@@ -952,15 +942,6 @@ function syncManualConfirmations_(request) {
     }
 
     const usesCountryAllocation = COUNTRY_MATRIX_COMMITTEES.includes(parsed.committee);
-    if (registrations.filter(function (registration) {
-      return !registration.deletedAt &&
-        registration.status === "APPROVED" &&
-        registration.committee === parsed.committee &&
-        registration !== existing;
-    }).length >= getCapacities_()[parsed.committee]) {
-      summary.skippedUnavailable += 1;
-      return;
-    }
     let allocationSlot = "";
     if (usesCountryAllocation) {
       const matrix = getCountryMatrix_(registrations).find(function (item) {
@@ -972,11 +953,7 @@ function syncManualConfirmations_(request) {
       const availableSlot = countryEntry && countryEntry.slots.find(function (slot) {
         return slot.status === "AVAILABLE";
       });
-      if (!availableSlot) {
-        summary.skippedUnavailable += 1;
-        return;
-      }
-      allocationSlot = availableSlot.slot;
+      allocationSlot = availableSlot ? availableSlot.slot : "Manual override";
     }
 
     const timestamp = timestampString_(row[0]) || new Date().toISOString();
@@ -1230,18 +1207,6 @@ function decideRegistration_(request) {
       unchanged: true,
       ...(manualEmail ? { manualEmail: manualEmail } : {})
     };
-  }
-
-  if (targetStatus === "APPROVED" && registration.status !== "APPROVED") {
-    const capacity = getCapacities_()[registration.committee];
-    const approvedCount = rows.filter(function (candidate) {
-      return candidate.committee === registration.committee &&
-        candidate.status === "APPROVED" &&
-        !candidate.deletedAt;
-    }).length;
-    if (approvedCount >= capacity) {
-      throw backendError_(409, "The selected committee is full.");
-    }
   }
 
   if (["APPROVED", "REJECTED"].includes(targetStatus) &&
@@ -1884,7 +1849,6 @@ function getAvailability_(knownRegistrations) {
   const registrations = knownRegistrations || readRegistrationRows_(
     SpreadsheetApp.getActive().getSheetByName("Registrations")
   );
-  const capacities = getCapacities_();
   const counts = {};
   Object.keys(DEFAULT_CAPACITIES).forEach(function (committee) {
     counts[committee] = 0;
@@ -1897,7 +1861,7 @@ function getAvailability_(knownRegistrations) {
   });
 
   return Object.keys(DEFAULT_CAPACITIES).map(function (committee) {
-    const capacity = capacities[committee];
+    const capacity = DEFAULT_CAPACITIES[committee];
     const approved = counts[committee];
     const available = Math.max(0, capacity - approved);
     return {
@@ -1906,7 +1870,7 @@ function getAvailability_(knownRegistrations) {
       capacity: capacity,
       approved: approved,
       available: available,
-      status: available === 0 ? "FULL" : "OPEN",
+      status: "OPEN",
       progress: capacity === 0 ? 100 : Math.min(100, Math.round(approved / capacity * 100))
     };
   });
@@ -2393,18 +2357,6 @@ function readConfig_() {
   return rows.reduce(function (result, row) {
     if (row[0] !== "") result[String(row[0])] = row[1];
     return result;
-  }, {});
-}
-
-function getCapacities_() {
-  const config = readConfig_();
-  return Object.keys(DEFAULT_CAPACITIES).reduce(function (capacities, committee) {
-    const value = Number(config["capacity." + committee]);
-    if (!Number.isInteger(value) || value < 0) {
-      throw new Error("Config capacity." + committee + " must be a non-negative integer.");
-    }
-    capacities[committee] = value;
-    return capacities;
   }, {});
 }
 

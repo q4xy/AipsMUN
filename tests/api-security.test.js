@@ -581,8 +581,8 @@ test("public availability endpoint returns only the approved aggregate allowlist
           { committee: "UNSC", name: "United Nations Security Council", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0, delegates: ["private"] },
           { committee: "ECOSOC", name: "Economic and Social Council", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
           { committee: "CCC", name: "Continuous Crisis Committee", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
-          { committee: "IPJ", name: "Investigative Print Journalism", capacity: 6, approved: 0, available: 6, status: "OPEN", progress: 0 },
-          { committee: "IPP", name: "International Press Photography", capacity: 6, approved: 0, available: 6, status: "OPEN", progress: 0 }
+          { committee: "IPJ", name: "Investigative Print Journalism", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 },
+          { committee: "IPP", name: "International Press Photography", capacity: 20, approved: 0, available: 20, status: "OPEN", progress: 0 }
         ]
       })
     };

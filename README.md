@@ -40,16 +40,18 @@ environment settings and must not be committed to the repository.
    registrations from authenticated API routes.
 4. **Secretariat makes a decision.** Approving a record requires a committee.
    UNSC, ECOSOC, and CCC approvals also require an available country slot from
-   that committee's configured country matrix. IPJ and IPP use committee
-   capacity without country allocations.
+   that committee's configured country matrix. IPJ and IPP do not use country
+   allocations. Committee totals have no approval limit; public availability
+   and dashboard cards show a 20-slot reference for each committee.
 5. **The backend saves before reporting success.** Apps Script serializes
    changes with a script lock and stores the status, committee, allocation,
    decision audit trail, and notification result in the existing registration
    row. Approval or rejection notifications are sent according to the
    selected notification method.
-6. **The dashboard reflects saved data.** Capacity totals and country slots
-   are calculated from approved registration records, so decisions and status
-   corrections are reflected in the same source of truth.
+6. **The dashboard reflects saved data.** Approved totals and country slots
+   are calculated from registration records, so decisions and status
+   corrections are reflected in the same source of truth. The 20-slot
+   reference is display-only and does not cap approvals.
 
 ## Manual confirmation roadmap
 
@@ -58,17 +60,18 @@ registration list:
 
 1. Choose **MANUALLY SEND TO UNREGISTERED DELEGATES**.
 2. Enter the delegate's name, email, committee, and (for UNSC, ECOSOC, or CCC)
-   country. IPJ and IPP do not take a country.
+   country as free text. IPJ and IPP do not take a country.
 3. On a successful email send, Apps Script records the delegate directly as
-   `APPROVED`, assigns the next available country slot when required, and
-   records the send in `AuditLog`. The dashboard refreshes the approved view
-   and slot totals after the send.
+   `APPROVED`, assigns the next available country slot when one exists, or uses
+   a `Manual override` slot for an unlisted or full country. Regular approvals
+   still require an available configured country slot. The send is recorded in
+   `AuditLog`, and the dashboard refreshes after the send.
 4. **SYNC MANUAL CONFIRMATIONS** is a reconciliation/recovery action. It checks
    successful manual-send audit entries against registrations, repairs a
-   matching pending record or creates a missing approved record, and updates
-   the slots. Repeating sync does not create another copy of a matching
-   approved registration. If there are no successful manual sends to reconcile,
-   it should complete with zero changes.
+   matching pending record or creates a missing approved record, including
+   manual country overrides. Repeating sync does not create another copy of a
+   matching approved registration. If there are no successful manual sends to
+   reconcile, it should complete with zero changes.
 
 The sync button does not send emails. A sent message is recorded as accepted by
 Gmail; this does not prove that the recipient received or read it.

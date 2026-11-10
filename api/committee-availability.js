@@ -25,8 +25,7 @@ module.exports = async function committeeAvailability(request, response) {
             !Number.isInteger(entry.available) || entry.available < 0 ||
             entry.available > entry.capacity ||
             entry.available !== Math.max(0, entry.capacity - entry.approved) ||
-            !["OPEN", "FULL"].includes(entry.status) ||
-            entry.status !== (entry.available === 0 ? "FULL" : "OPEN") ||
+            entry.status !== "OPEN" ||
             !Number.isInteger(entry.progress) || entry.progress < 0 ||
             entry.progress > 100)) {
         throw Object.assign(new Error("The registration backend returned invalid availability data."), {

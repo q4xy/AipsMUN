@@ -1341,13 +1341,13 @@
           const progress = card.querySelector('[role="progressbar"]');
           const bar = card.querySelector("[data-progress-bar]");
           summary.textContent = `${committee.approved}/${committee.capacity} Registered`;
-          detail.textContent = `${committee.available} Slots Available`;
+          detail.textContent = "Registrations remain open";
           status.textContent = committee.status;
           status.dataset.state = committee.status.toLowerCase();
           progress.setAttribute("aria-valuenow", String(committee.progress));
           progress.setAttribute(
             "aria-label",
-            `${card.dataset.availability}: ${committee.progress}% of approved capacity`
+            `${card.dataset.availability}: ${committee.progress}% of 20-slot display target`
           );
           bar.style.width = `${committee.progress}%`;
           card.setAttribute("aria-busy", "false");
