@@ -2158,6 +2158,8 @@ test("dashboard provides a manual unregistered-delegate confirmation form", () =
   assert.match(script, /requestJson\("\/api\/manual-confirmation"/);
   assert.match(script, /syncManualConfirmationsButton\.addEventListener\("click"/);
   assert.match(script, /body: JSON\.stringify\(\{ action: "sync" \}\)/);
+  assert.match(script, /unsupported backend action/i);
+  assert.match(script, /deploy a New version/);
   assert.match(html, /SYNC MANUAL CONFIRMATIONS/);
   assert.doesNotMatch(html, /IMPORT PAST MANUAL CONFIRMATIONS/);
   assert.match(script, /MANUAL_DELEGATE_CONFIRMATION_SENT|result\?\.sent !== true/);

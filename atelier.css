@@ -5136,3 +5136,41 @@ body:not(.subpage) #register .registration-description {
     transition: none !important;
   }
 }
+
+.is-registration-closed {
+  cursor: default !important;
+  pointer-events: none;
+  user-select: none;
+}
+
+body:not(.subpage) #register .portal-box {
+  max-width: 900px;
+}
+
+body:not(.subpage) #register .registration-heading {
+  margin: 0.65rem 0 0.8rem;
+  color: #f0d98f;
+  font-size: clamp(2.2rem, 6vw, 4.25rem);
+  letter-spacing: 0.035em;
+  text-wrap: balance;
+}
+
+body:not(.subpage) #register .registration-copy {
+  max-width: 58ch;
+  font-size: clamp(1rem, 2.2vw, 1.2rem) !important;
+}
+
+body:not(.subpage) #register .registration-closed-message {
+  width: min(100%, 620px);
+  margin: 1.25rem auto 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(212, 175, 55, 0.14), rgba(4, 8, 20, 0.78));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f4e7be;
+  font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+  font-weight: 700;
+  line-height: 1.5;
+  text-wrap: balance;
+}

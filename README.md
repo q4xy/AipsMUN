@@ -1,131 +1,128 @@
-# AIPS MUN 2026 — Implementation & Changelog Summary
+# AIPS MUN 2026
 
-This document provides a comprehensive overview of all architectural improvements, design enhancements, bug fixes, and feature additions implemented across the **AIPS MUN 2026** web portal.
+This README explains how the registration and Secretariat system works, how to
+operate its main workflows, and how to deploy updates. For detailed setup,
+permissions, and configuration, see [REGISTRATION_SETUP.md](./REGISTRATION_SETUP.md).
 
----
+## System at a glance
 
-## 1. Overview of Changes
+The public website is hosted on Vercel. Registration data and Secretariat
+decisions are stored in the Google spreadsheet linked to the registration
+Google Form. A spreadsheet-bound Google Apps Script is the registration
+backend; Vercel serverless API routes relay authenticated requests to it.
 
-| Category | Key Changes | Impact / Result |
-| :--- | :--- | :--- |
-| **Top Navigation Bar** | Compact 54px height, dark glassmorphism, removed hamburger button on desktop, crisp typography, "AIPS MUN 2026" branding, and quick pill registration button. | Clean, modern PEC Hacks-inspired aesthetic with instantaneous navigation access. |
-| **Scrolling & Parallax** | Integrated Lenis smooth momentum scrolling (`lenis.min.js`) and hero-to-intro parallax drift transition. | Ultra-smooth 60fps scrolling experience without jarring page jumps. |
-| **FAQ Accordion** | Added 10 researched Google Model UN questions with accessible interactive dropdown accordion. | Delegates and faculty get instant answers to common questions about rules, dress code, caucuses, and AI policy. |
-| **Emblem Replacement** | Replaced placeholder emblems with the official high-resolution gold UN laurel crest (`image-removebg-preview (4).png`). | Displayed prominently in `#conference-intro` and `#register` with radiant golden glow. |
-| **Artifact & Bug Fixes** | Completely eliminated custom cursor stuck ring/dot (`.cursor-ring`) and green fluid plumes (`fluid-background.js`). | Solved visual glitches; native OS cursor restored and smoke clouds removed. |
-| **Celestial Background** | Centered `Gemini_Generated_Image_29asvm29asvm29as.png` watermark with dim light (`opacity: 0.16`) and animated dynamic constellation canvas. | Atmospheric, premium diplomatic aesthetic that remains legible and elegant. |
-| **No-Slide Card Redesign** | Stripped boxed slide backgrounds, borders, and shadows from `.sec-letter-card` and `.intro-mark`. | Perfectly matched user reference: photo on left with rounded corners and caption, text on right directly over cosmic background. Constellations strictly stay behind cards. |
+```text
+Delegate
+  -> Google registration form
+  -> linked Google response spreadsheet
+  -> Apps Script imports response as PENDING
+  -> authenticated Secretariat dashboard
+  -> approve / reject / correct
+  -> saved status, committee, allocation, and notification result
+  -> dashboard totals, approved lists, and available slots
+```
 
----
+The browser does not connect directly to the private spreadsheet. Admin
+passwords, session signing keys, backend URL, and backend token are server-side
+environment settings and must not be committed to the repository.
 
-## 2. Detailed Technical Breakdown
+## Registration roadmap: what happens
 
-### 2.1. Top Navigation Bar (PEC Hacks Style)
-- **Compact Height:** Fixed to `54px` (previously over 80px), maximizing screen real estate for hero and content.
-- **Glassmorphism:** `rgba(4, 8, 20, 0.9)` with `backdrop-filter: blur(20px)` and subtle `1px solid rgba(255, 255, 255, 0.09)` bottom border.
-- **Clean Desktop Menu:** Removed the mobile hamburger icon (`=`) on laptop and desktop screens, displaying the full link set:
-  - `About`, `Committees`, `Secretariat`, `Chairpersons`, `Schedule`, `Timeline`, `FAQs`, and the high-contrast `Register` pill button.
-- **Synchronized Across Pages:** Applied equally to both `index.html` and `timeline.html`.
+1. **A delegate submits the existing Google Form.** Google writes the response
+   to its linked response spreadsheet. The form itself does not approve or
+   allocate a delegate.
+2. **Apps Script imports the response.** The installed form-submit trigger
+   writes a `PENDING` registration into the `Registrations` sheet. The
+   `syncExistingResponses` operation can reconcile past form rows if needed.
+   Response fingerprints and normalized email checks prevent repeat imports.
+3. **Secretariat reviews the queue.** An authorized administrator signs in to
+   the dashboard. The dashboard loads pending, approved, rejected, or all
+   registrations from authenticated API routes.
+4. **Secretariat makes a decision.** Approving a record requires a committee.
+   UNSC, ECOSOC, and CCC approvals also require an available country slot from
+   that committee's configured country matrix. IPJ and IPP use committee
+   capacity without country allocations.
+5. **The backend saves before reporting success.** Apps Script serializes
+   changes with a script lock and stores the status, committee, allocation,
+   decision audit trail, and notification result in the existing registration
+   row. Approval or rejection notifications are sent according to the
+   selected notification method.
+6. **The dashboard reflects saved data.** Capacity totals and country slots
+   are calculated from approved registration records, so decisions and status
+   corrections are reflected in the same source of truth.
 
-### 2.2. Global Smooth Scrolling & Hero Parallax
-- **Lenis Integration:** Imported `lenis.min.js` and initialized continuous requestAnimationFrame loop in `effects.js`.
-- **Anchor Offset:** Configured smooth anchor target scrolling with a `65px` navbar clearance offset.
-- **Parallax Scroll Effect:** Added subtle ambient transform translations to `.hero-bg-photo` and hero text clusters as the user scrolls into the conference intro section.
+## Manual confirmation roadmap
 
-### 2.3. Researched Model UN FAQ Dropdown Section
-Located directly above the footer (`#faqs`), featuring 10 top-queried Model UN questions:
-1. **What is a Model United Nations (MUN) conference?** — Parliamentary simulation fundamentals.
-2. **Do I need prior MUN or debating experience to participate?** — Inclusive guidance for first-time and seasoned delegates.
-3. **What is the dress code for AIPS MUN 2026?** — Western formal and diplomatic attire guidelines.
-4. **What are the committees and agendas for this edition?** — UNSC, ECOSOC, CCC, and IPC overview.
-5. **What is a Position Paper and is it mandatory?** — Submission standards, research synthesis, and formatting.
-6. **Can I use AI tools (ChatGPT, Gemini) to write my speeches or resolutions?** — Explicit strict ban on AI-generated submissions.
-7. **What are Moderated and Unmoderated Caucuses?** — Explaining formal speaker lists vs. informal lobbying blocs.
-8. **How are awards and delegate recognitions evaluated?** — Best Delegate, High Commendation, Special Mention criteria.
-9. **What should I bring on the day of the conference?** — Working materials, notepad, research binder, identification.
-10. **How do I register and what is the registration deadline?** — Direct link to registration protocol and cutoff dates.
-- **Accordion Interaction:** Accessible ARIA attributes (`aria-expanded`, `aria-controls`), single-click expansion with auto-closing siblings, and animated rotating indicator glyph (`+` to `×`).
+Use this flow for a delegate who needs a confirmation but is not in the normal
+registration list:
 
-### 2.4. UN Emblem Asset Replacement
-- **File:** `image-removebg-preview (4).png` (Gold UN globe with laurel wreath).
-- **Placement:**
-  - Integrated into `#conference-intro .intro-mark img` with enhanced drop shadow: `drop-shadow(0 0 30px rgba(212, 175, 55, 0.55))`.
-  - Integrated into `#register .portal-crest img` as the formal accreditation crest.
+1. Choose **MANUALLY SEND TO UNREGISTERED DELEGATES**.
+2. Enter the delegate's name, email, committee, and (for UNSC, ECOSOC, or CCC)
+   country. IPJ and IPP do not take a country.
+3. On a successful email send, Apps Script records the delegate directly as
+   `APPROVED`, assigns the next available country slot when required, and
+   records the send in `AuditLog`. The dashboard refreshes the approved view
+   and slot totals after the send.
+4. **SYNC MANUAL CONFIRMATIONS** is a reconciliation/recovery action. It checks
+   successful manual-send audit entries against registrations, repairs a
+   matching pending record or creates a missing approved record, and updates
+   the slots. Repeating sync does not create another copy of a matching
+   approved registration. If there are no successful manual sends to reconcile,
+   it should complete with zero changes.
 
-### 2.5. Elimination of Visual Artifacts
-- **Custom Cursor Glitch:** The previous custom cursor script (`.cursor-dot`, `.cursor-ring`, `.cursor-ripple`) defaulted to coordinates `(0, 0)` upon loading and left a static yellow ring `(o)` visible on the page.
-  - *Fix:* Removed the custom cursor creation and listener code from `effects.js`. Added `display: none !important;` in both `style.css` and `atelier.css`, restoring the clean default browser cursor.
-- **Green Smoke Plumes:** The WebGL fluid simulation (`fluid-background.js`) was rendering intrusive green fluid clouds over the parliamentary debate photo and conference content.
-  - *Fix:* Removed `<canvas id="fluidCanvas">` from `index.html` and disabled `fluid-background.js`.
+The sync button does not send emails. A sent message is recorded as accepted by
+Gmail; this does not prove that the recipient received or read it.
 
-### 2.6. Celestial Background & Constellations (No Overlap on Cards)
-- **AIPS Crest Watermark:** `Gemini_Generated_Image_29asvm29asvm29as.png` is rendered in `.aips-watermark-emblem` at `opacity: 0.16` with dim light and ambient golden radiance (`filter: drop-shadow(0 0 50px rgba(212, 175, 55, 0.22))`).
-- **Interactive Constellation Canvas:** Delicate gold (`#f3d78a`) and star-blue (`#d7e6ff`) nodes drift and form dynamic constellation linkages that softly track pointer motion.
-- **Strict Z-Index Hierarchy:**
-  - Background container (`.aips-celestial-bg`): `z-index: 0; pointer-events: none;`
-  - Constellation canvas (`#constellationCanvas`): `z-index: 1;`
-  - Content host (`main.page-host`, `.content-wrap`): `position: relative; z-index: 5;`
-  - Cards, images, and text: `position: relative; z-index: 10;`
-  - *Result:* Constellation lines and stars remain strictly behind all cards, images, and text.
+## Deployment and operation
 
-### 2.7. Removal of Boxed "Slides" (Secretary-General / Delegation Section)
-- **Original Problem:** The Secretary-General communique was enclosed in a heavy, opaque bordered box (`.sec-letter-card`) with an "OFFICIAL COMMUNIQUE" header ribbon, creating an undesirable "slide" appearance.
-- **Redesign (matching user uploaded reference):**
-  - **Container:** Set `.sec-letter-card` to `background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;`.
-  - **Pseudo-element:** Hidden `.sec-letter-card::before` permanently (`display: none !important;`).
-  - **Assembly Hall Photo:** Rounded corners (`16px`), subtle gold border (`rgba(212, 175, 55, 0.28)`), bottom gradient shading, and gold uppercase caption:
-    `DIPLOMATIC DEBATE IN A PARLIAMENTARY ASSEMBLY`
-  - **Delegation Typography:**
-    - Main Heading: **Delegation** (serif, 3rem, bold white).
-    - Sub-eyebrow: **OFFICE OF THE SECRETARY-GENERAL** (gold uppercase, letter-spaced).
-    - Communique Body: Three high-readability paragraphs directly over the dark cosmic backdrop.
-    - Signatures: Side-by-side diplomatic signatures for **Lakshmi Praba** (*Secretary-General*) and **Raheesh** (*Deputy Secretary-General*).
-  - **Conference Intro:** Removed the duplicate photo background from `.intro-mark`, allowing the UN emblem to float with clarity.
+For a complete initial setup, follow [REGISTRATION_SETUP.md](./REGISTRATION_SETUP.md).
+The main deployment sequence is:
 
----
+1. Add [`apps-script/Code.gs`](./apps-script/Code.gs) to the Apps Script project
+   bound to the existing form response spreadsheet.
+2. Configure `REGISTRATION_BACKEND_TOKEN` in Apps Script Script Properties,
+   run `installRegistrationSync`, and approve the requested spreadsheet,
+   trigger, and email permissions.
+3. Deploy the Apps Script as a web app. Configure the Vercel environment
+   variables `REGISTRATION_BACKEND_URL` and `REGISTRATION_BACKEND_TOKEN` with
+   the deployment URL and matching token.
+4. Configure the Secretariat authentication environment variables described in
+   the setup guide, then deploy the website/API through the existing Vercel
+   workflow.
+5. After changing Apps Script code, edit the existing web-app deployment and
+   publish a **New version**. If the dashboard reports **Unsupported backend
+   action**, the deployed web app is older than the website; publishing the
+   current Apps Script version enables the manual-sync action. A sync with no
+   successful manual confirmations returns zero changes after that deployment.
 
-## 3. Modified Files Summary
+Never put credentials, spreadsheet IDs, or delegate records in this README,
+browser code, or a public endpoint. The public committee availability endpoint
+returns aggregate counts only; individual registration data requires an
+authorized Secretariat session.
 
-| File Path | Description of Edits |
-| :--- | :--- |
-| `index.html` | Updated navbar topics & layout; replaced image paths with `image-removebg-preview (4).png`; removed fluid canvas; added FAQ accordion section; updated Delegation markup. |
-| `atelier.css` | Styled compact navbar; configured celestial background with dim light crest; removed slide card borders and backgrounds from `.sec-letter-card` and `.intro-mark`; ensured background z-index is strictly behind content; hidden cursor elements. |
-| `style.css` | Removed `.sec-letter-card` card background gradients and borders; permanently disabled `.cursor-dot`, `.cursor-ring`, and `.cursor-ripple`. |
-| `effects.js` | Removed custom cursor logic; maintained constellation canvas engine; integrated Lenis smooth momentum scrolling; implemented FAQ accordion toggle script. |
-| `timeline.html` | Aligned navigation bar with the updated compact PEC Hacks style. |
-| `lenis.min.js` | Standalone Lenis smooth scrolling library. |
+## Project map
 
----
+| Path | Responsibility |
+| --- | --- |
+| `index.html`, `timeline.html`, `style.css`, `atelier.css`, `effects.js` | Public conference website and its presentation. |
+| `secretariat.html`, `secretariat.css` | Authenticated operations dashboard, registration decisions, manual confirmations, and sync control. |
+| `api/` | Vercel serverless routes for login, registrations, manual confirmations, committee data, and system health. |
+| `lib/registration-backend.js` | Authenticated server-to-Apps-Script request helper. |
+| `lib/secretariat-security.js` | Admin session, same-origin, and private response helpers. |
+| `apps-script/Code.gs` | Spreadsheet schema, form synchronization, decisions, slot allocations, email, audit log, and health monitoring. |
+| `tests/` | Registration, API security, website behavior, and related automated tests. |
+| `REGISTRATION_SETUP.md` | Detailed spreadsheet, Apps Script, and deployment instructions. |
 
-## 4. Project Checklist & TODO Roadmap
+## Development checks
 
-### Completed Tasks
-- [x] **Compact 54px Navbar:** Rebuilt top bar with dark glassmorphism, PEC Hacks styling, and crisp typography.
-- [x] **Desktop Navigation:** Removed mobile hamburger button (`=`) on laptop/desktop screens in favor of direct horizontal links.
-- [x] **Smooth Momentum Scrolling:** Integrated Lenis 1.0.33 engine across all pages with navbar scroll-margin offset.
-- [x] **Hero Parallax Drift:** Added smooth parallax translation effect for the hero media layer when scrolling into `#conference-intro`.
-- [x] **Researched MUN FAQ Accordion:** Created 10 researched Model UN FAQ items with interactive animated accordion dropdowns.
-- [x] **Official UN Emblem Integration:** Replaced placeholder images with the transparent gold UN laurel crest (`image-removebg-preview (4).png`).
-- [x] **Artifact Elimination (Yellow Ring):** Permanently removed custom cursor logic to eliminate corner ring artifacts.
-- [x] **Smoke Plume Removal:** Removed WebGL fluid simulation canvas and scripts to eliminate green cloud overlaps.
-- [x] **Celestial Background with Dim Light:** Centered `Gemini_Generated_Image_29asvm29asvm29as.png` watermark with dim light (`opacity: 0.16`) and animated dynamic constellation canvas.
-- [x] **Constellation Stacking Context:** Ensured constellation canvas sits on background layer (`z-index: 1`) so it strictly never overlaps cards or text.
-- [x] **Removed Card "Slides":** Stripped box container backgrounds, borders, and shadows from `.sec-letter-card` and `.intro-mark`.
-- [x] **Delegation Section Redesign:** Styled parliamentary debate photo on the left with rounded corners and caption, and clean communique typography on the right directly over the cosmic background.
-- [x] **Subpage Consistency:** Synchronized navbar, background styling, and smooth scrolling across `timeline.html`.
+Run the test suite from the repository root:
 
----
+```powershell
+node --test
+```
 
-### Upcoming Tasks & Roadmap
-- [ ] **Registration Endpoint Integration:** Connect Google Forms / webhook / backend API to the registration form (`#register`).
-- [x] **Committee Background Guides (BGs):** Add downloadable ECOSOC and CCC PDF study guides.
-- [ ] **Official Secretariat & EB Photos:** Replace placeholder member portraits with confirmed Executive Board photographs.
-- [ ] **Campus Venue & Room Map:** Embed interactive campus floor plan or directional guide for delegate committee rooms at Alwin International Public School.
-- [ ] **Country Matrix & Allocation Sheet:** Publish downloadable or viewable matrix of allotted country delegations per committee.
-- [ ] **Delegate Resource Pack:** Provide downloadable Rules of Procedure (ROP) cheat sheet, resolution writing templates, and position paper guidelines.
-- [ ] **Asset Optimization:** Convert heavy `.png` and `.jpg` image assets to modern `.webp` format for enhanced mobile performance.
-- [ ] **Cross-Browser Verification:** Test smooth scrolling and background rendering across Safari iOS, Safari macOS, Firefox, and Chromium browsers.
+Check patch formatting before committing:
 
----
-
-*Prepared for Alwin International Public School Model United Nations (AIPS MUN 2026).*
+```powershell
+git diff --check
+```

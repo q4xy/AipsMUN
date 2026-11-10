@@ -312,7 +312,7 @@
         <li><a class="nav-item" href="#timeline">Schedule</a></li>
         <li><a class="nav-item" href="#faqs">FAQs</a></li>
         <li class="nav-register-slot">
-          <a class="btn-nav-register registration-link" data-registration-link href="#register">Register</a>
+          <span class="btn-nav-register registration-link is-registration-closed">Registration closed</span>
         </li>
       </ul>
     </nav>
@@ -375,10 +375,9 @@
 
           <!-- Two Wide Action Buttons -->
           <div class="hero-actions-pill-row">
-            <a class="btn-hero-pill btn-hero-primary registration-link" data-registration-link href="#register">
-              <span>REGISTER NOW</span>
-              <svg class="pill-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
+            <span class="btn-hero-pill btn-hero-primary registration-link is-registration-closed">
+              REGISTRATION'S CLOSED!
+            </span>
             <a class="btn-hero-pill btn-hero-secondary" href="#committees">
               <span>EXPLORE COMMITTEES</span>
               <svg class="pill-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17l9.2-9.2M17 17V8H8"/></svg>
@@ -988,15 +987,11 @@
           <div class="registration-emblem" aria-hidden="true">
             <img src="Gemini_Generated_Image_29asvm29asvm29as.png" alt="" />
           </div>
-          <span class="registration-eyebrow">Delegate Registration</span>
-          <h2 id="registration-heading" class="registration-heading font-formal">Join AIPS MUN 2026</h2>
+          <span class="registration-eyebrow">AIPS MUN 2026 · Delegate Registration</span>
+          <h2 id="registration-heading" class="registration-heading font-formal">REGISTRATION'S CLOSED!</h2>
           <p class="registration-eligibility">ELIGIBILITY: ONLY STUDENTS OF GRADES 9 AND 11</p>
-          <p class="registration-copy">Submit your registration through the official AIPS MUN 2026 form.</p>
-          <p class="registration-warning">AI-generated responses will be strictly discarded.</p>
-          <a class="btn-gold registration-link" data-registration-link href="https://forms.gle/GXx6Naf9dMiwUrvs7">
-            Register Here
-          </a>
-          <p class="registration-description">The official registration form opens in a new tab.</p>
+          <p class="registration-copy">Registration for AIPS MUN 2026 has ended. The registration form is no longer available.</p>
+          <p class="registration-closed-message" role="status">Thank you for your interest in AIPS MUN 2026.</p>
         </div>
       </div>
     </section>
@@ -1324,27 +1319,6 @@
 
   <!-- SCRIPT ENGINE -->
   <script>
-    /* ==============================================================================
-       GOOGLE FORMS REGISTRATION CONFIGURATION
-       ============================================================================== */
-    // Paste the official public Google Forms responder URL (/viewform) here when provided; never use an /edit URL.
-    const GOOGLE_FORM_REGISTRATION_URL = "https://forms.gle/GXx6Naf9dMiwUrvs7";
-
-    const registrationLinks = [...document.querySelectorAll("[data-registration-link]")];
-    if (GOOGLE_FORM_REGISTRATION_URL.trim()) {
-      registrationLinks.forEach(link => {
-        link.href = GOOGLE_FORM_REGISTRATION_URL.trim();
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.removeAttribute("aria-disabled");
-      });
-    } else {
-      registrationLinks.forEach(link => {
-        link.classList.add("registration-link-unconfigured");
-        link.title = "The official Google Forms registration URL has not been configured.";
-      });
-    }
-
     /* Public committee data contains approved totals only. */
     const availabilityCards = [...document.querySelectorAll("[data-availability]")];
     async function refreshCommitteeAvailability() {
